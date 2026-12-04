@@ -25,6 +25,49 @@ export interface Customer {
     phone: string | null;
 }
 
+export type DocumentType = 'quotation' | 'invoice' | 'receipt';
+export type DocumentStatus = 'open' | 'closed' | 'void';
+
+export interface Party {
+    name: string;
+    address: string;
+    tax_id: string;
+    branch_code: string;
+    phone: string;
+    email: string;
+}
+
+export interface DocumentItem {
+    id: number;
+    position: number;
+    description: string;
+    quantity: string;
+    unit: string | null;
+    unit_price: string;
+    amount: string;
+}
+
+export interface SalesDocument {
+    id: number;
+    customer_id: number;
+    source_document_id: number | null;
+    type: DocumentType;
+    status: DocumentStatus;
+    number: string;
+    issue_date: string;
+    due_date: string | null;
+    language: 'th' | 'en';
+    vat_registered: boolean;
+    vat_rate: string;
+    subtotal: string;
+    vat_amount: string;
+    total: string;
+    seller: Party;
+    buyer: Party;
+    notes: string | null;
+    items?: DocumentItem[];
+}
+
 export interface PaginationLink {
     url: string | null;
     label: string;

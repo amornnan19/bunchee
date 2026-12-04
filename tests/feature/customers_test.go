@@ -139,14 +139,7 @@ func TestDeletingACustomerWithDocumentsIsRefused(t *testing.T) {
 	user := client.Create(factories.User)
 	customer := client.Create(factories.Customer.For("user", user))
 
-	// Stands in for the documents table that blocks customer deletion. NO ACTION, because PostgreSQL reports
-	// RESTRICT as SQLSTATE 23001, which db.FailureOf does not classify as a foreign key violation.
-	if _, err := db.Exec(client.Context(), "create table document_probes (customer_id bigint not null references customers (id))"); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := db.Exec(client.Context(), "insert into document_probes (customer_id) values (?)", customer.ID); err != nil {
-		t.Fatal(err)
-	}
+	client.Create(factories.Document.For("user", user).For("customer", customer))
 
 	client.ActingAs(&user).From("/customers").Delete(fmt.Sprintf("/customers/%d", customer.ID)).
 		AssertRedirectBack().

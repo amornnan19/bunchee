@@ -19,6 +19,7 @@ type User struct {
 
 	Business  *Business  `json:"business,omitzero" model:"has_one"`
 	Customers []Customer `json:"customers,omitzero" model:"has_many"`
+	Documents []Document `json:"documents,omitzero" model:"has_many"`
 }
 
 func CurrentUser(ctx context.Context) *User {

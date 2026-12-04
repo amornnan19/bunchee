@@ -34,6 +34,16 @@ This is a full-stack Laravel for Go application with an Inertia + React + TypeSc
 - Write expressive, direct, idiomatic Go. Favor clear domain names, short cohesive functions, and shallow structure over layers of indirection (no speculative repositories or abstract wrappers). Use comments sparingly—only for a non-obvious *why*, never to narrate what the code does.
 - Keep tests straightforward and focused on app behavior. Write HTTP feature tests (`client.Get`, `client.Post`, etc.) with subsystem fakes (`queuetest.New`, `mailtest.New`, etc.), and test jobs, listeners, and scheduled logic directly in their own test files. Verify changes with real tests rather than throwaway scripts, and do not test framework behavior itself.
 
+## Money and Documents
+
+- Money is `numeric.Decimal`, never `float64`. Totals are computed on the server only (`actions.DocumentTotals`); nothing the client sends for an amount is read.
+- Lock order, project-wide: `documents` rows in ascending id, then the `document_sequences` row. Every state change re-reads its row under `LockForUpdate` inside the transaction and checks status there.
+- Inside `db.Transaction`, pass the callback's `ctx` to every model and db call, never the request.
+- Every query goes through the owner (`model.Related[...](models.CurrentUser(r), "...")`), so another user's row is a 404.
+- A document's seller, buyer and VAT flags are snapshots taken at creation. Render a document from its own row, never from the live business or customer.
+- "Today" for document dates and number periods is `actions.Today(ctx)` (Thailand), not `date.Today`.
+- Foreign keys that must refuse a delete use `NoActionOnDelete()`: PostgreSQL reports `RESTRICT` as SQLSTATE 23001, which `db.FailureOf` does not classify as a foreign key violation.
+
 ## Skills
 
 Load the relevant skill under `.agents/skills/` when working on these areas:

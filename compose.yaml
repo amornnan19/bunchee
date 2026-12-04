@@ -1,14 +1,14 @@
 services:
-  db:
-    image: postgres:18-alpine
-    environment:
-      POSTGRES_USER: bunchee
-      POSTGRES_PASSWORD: bunchee
-      POSTGRES_DB: bunchee
-    ports:
-      - "127.0.0.1:54330:5432"
-    volumes:
-      - db:/var/lib/postgresql
+    db:
+        image: postgres:18-alpine
+        environment:
+            POSTGRES_USER: bunchee
+            POSTGRES_PASSWORD: bunchee
+            POSTGRES_DB: bunchee
+        ports:
+            - '127.0.0.1:54330:5432'
+        volumes:
+            - db:/var/lib/postgresql
 
 volumes:
-  db:
+    db:

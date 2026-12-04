@@ -9,6 +9,8 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"app/handlers/business"
+	"app/handlers/customers"
 	"app/handlers/dashboard"
 	"app/handlers/registrations"
 	"app/handlers/sessions"
@@ -30,6 +32,20 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/logout", sessions.Destroy)
 
 		route.Get("/dashboard", dashboard.Show).Name("dashboard")
+
+		route.Resource("customers", routing.Resource{
+			Index:   customers.Index,
+			Create:  customers.Create,
+			Store:   customers.Store,
+			Edit:    customers.Edit,
+			Update:  customers.Update,
+			Destroy: customers.Destroy,
+		})
+
+		route.Singleton("business", routing.Singleton{
+			Edit:   business.Edit,
+			Update: business.Update,
+		})
 	})
 
 	route.Fallback(func(*web.Request) *web.Response {

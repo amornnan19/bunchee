@@ -58,7 +58,12 @@ function Row({ category }: { category: Category }) {
 
     return (
         <li className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
-            <span className="min-w-0 break-words text-slate-900">{category.name}</span>
+            <span className="min-w-0 break-words text-slate-900">
+                {category.name}
+                {!!category.entries_count && (
+                    <span className="ml-2 text-sm text-slate-600">{category.entries_count} รายการ</span>
+                )}
+            </span>
             <div className="flex gap-2">
                 <Button variant="secondary" className="min-h-8 px-3 py-1" onClick={() => setEditing(true)}>
                     เปลี่ยนชื่อ

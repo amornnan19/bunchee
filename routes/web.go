@@ -21,6 +21,7 @@ import (
 	"app/handlers/entryattachments"
 	"app/handlers/registrations"
 	"app/handlers/sessions"
+	"app/handlers/summary"
 	"app/handlers/welcome"
 )
 
@@ -78,6 +79,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 		})
 
 		route.Get("/entries/{entry}/attachment", entryattachments.Show)
+
+		route.Get("/summary", summary.Show).Name("summary")
 
 		route.Singleton("business", routing.Singleton{
 			Edit:   business.Edit,

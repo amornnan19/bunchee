@@ -51,6 +51,14 @@ export interface LedgerEntry {
     category?: Category;
 }
 
+export interface MonthSummary {
+    month: string;
+    receipts: string;
+    other_income: string;
+    expenses: string;
+    net: string;
+}
+
 export type DocumentType = 'quotation' | 'invoice' | 'receipt';
 export type DocumentStatus = 'open' | 'closed' | 'void';
 

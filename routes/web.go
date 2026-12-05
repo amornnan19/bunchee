@@ -2,6 +2,7 @@ package routes
 
 import (
 	"net/http"
+	"time"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
@@ -10,14 +11,18 @@ import (
 	"go.laravel.com/web"
 
 	"app/handlers/business"
+	"app/handlers/categories"
 	"app/handlers/customers"
 	"app/handlers/dashboard"
 	"app/handlers/documentconversions"
 	"app/handlers/documentpdfs"
 	"app/handlers/documents"
 	"app/handlers/documentvoids"
+	"app/handlers/entries"
+	"app/handlers/entryattachments"
 	"app/handlers/registrations"
 	"app/handlers/sessions"
+	"app/handlers/summary"
 	"app/handlers/welcome"
 )
 
@@ -57,6 +62,28 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Middleware(middleware.ThrottlePerMinute(30)).Get("/documents/{document}/pdf", documentpdfs.Show)
 		route.Post("/documents/{document}/conversion", documentconversions.Store)
 		route.Post("/documents/{document}/void", documentvoids.Store)
+
+		route.Resource("categories", routing.Resource{
+			Index:   categories.Index,
+			Store:   categories.Store,
+			Update:  categories.Update,
+			Destroy: categories.Destroy,
+		})
+
+		route.Resource("entries", routing.Resource{
+			Index:   entries.Index,
+			Create:  entries.Create,
+			Edit:    entries.Edit,
+			Destroy: entries.Destroy,
+		})
+		// Receiving an upload counts against the route deadline, so the routes that take a file get longer.
+		route.Post("/entries", entries.Store).Name("entries.store").Timeout(2 * time.Minute)
+		route.Match([]string{http.MethodPut, http.MethodPatch}, "/entries/{entry}", entries.Update).
+			Name("entries.update").Timeout(2 * time.Minute)
+
+		route.Get("/entries/{entry}/attachment", entryattachments.Show)
+
+		route.Get("/summary", summary.Show).Name("summary")
 
 		route.Singleton("business", routing.Singleton{
 			Edit:   business.Edit,

@@ -25,6 +25,40 @@ export interface Customer {
     phone: string | null;
 }
 
+export type EntryKind = 'expense' | 'income';
+
+export interface Category {
+    id: number;
+    kind: EntryKind;
+    name: string;
+    entries_count?: number;
+}
+
+export interface LedgerEntry {
+    id: number;
+    category_id: number;
+    kind: EntryKind;
+    entry_date: string;
+    description: string;
+    counterparty: string | null;
+    counterparty_tax_id: string | null;
+    amount: string;
+    vat_amount: string;
+    withholding_amount: string;
+    total: string;
+    attachment_name: string | null;
+    has_attachment: boolean;
+    category?: Category;
+}
+
+export interface MonthSummary {
+    month: string;
+    receipts: string;
+    other_income: string;
+    expenses: string;
+    net: string;
+}
+
 export type DocumentType = 'quotation' | 'invoice' | 'receipt';
 export type DocumentStatus = 'open' | 'closed' | 'void';
 

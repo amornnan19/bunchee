@@ -7,11 +7,13 @@ import (
 	"go.laravel.com/numeric"
 	"go.laravel.com/web"
 
+	"app/actions"
 	"app/models"
 )
 
 func Show(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
+	today := actions.Today(r)
 
 	open := func(typ models.DocumentType) *model.Builder[models.Document] {
 		return model.Related[models.Document](user, "documents").
@@ -34,9 +36,18 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	months, err := actions.MonthlySummary(r, user.ID, today.Year)
+	if err != nil {
+		return web.Fail(err)
+	}
+	thisMonth := months[today.Month-1]
+
 	return inertia.Render("Dashboard", inertia.Props{
 		"open_quotations":    openQuotations,
 		"open_invoices":      openInvoices,
 		"open_invoice_total": openInvoiceTotal,
+		"month_income":       thisMonth.Receipts.Add(thisMonth.OtherIncome),
+		"month_expenses":     thisMonth.Expenses,
+		"month_net":          thisMonth.Net,
 	})
 }

@@ -3,10 +3,12 @@ package feature_test
 import (
 	"fmt"
 	"net/url"
+	"strings"
 	"testing"
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/webtest"
 
 	"app/actions"
 	"app/database/factories"
@@ -349,4 +351,62 @@ func TestADateBeforeTheYear2000IsInvalid(t *testing.T) {
 
 	acting.Post("/entries", entryForm(category, map[string]string{"entry_date": "2000-01-01"})).AssertRedirect("/entries")
 	client.AssertDatabaseCount("ledger_entries", 1)
+}
+
+func TestOnlyOwnCategoriesAreOfferedOnTheEntryPages(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	other := client.Create(factories.User)
+	own := client.Create(factories.Category.For("user", user), categoryNamed(models.KindExpense, "Rent"))
+	client.Create(factories.Category.For("user", user), categoryNamed(models.KindIncome, "Interest"))
+	client.Create(factories.Category.For("user", other), categoryNamed(models.KindExpense, "Aaa rival"))
+	client.Create(factories.Category.For("user", other), categoryNamed(models.KindIncome, "Aaa rival income"))
+	entry := client.Create(factories.LedgerEntry.For("user", user).For("category", own))
+	acting := client.ActingAs(&user)
+
+	acting.Get("/entries/create").
+		AssertProp("categories.0.name", "Rent").
+		AssertInertiaMatches(func(props *webtest.JSON) { props.Count("categories", 1) })
+	acting.Get("/entries/create?kind=income").
+		AssertProp("categories.0.name", "Interest").
+		AssertInertiaMatches(func(props *webtest.JSON) { props.Count("categories", 1) })
+	acting.Get(fmt.Sprintf("/entries/%d/edit", entry.ID)).
+		AssertProp("categories.0.name", "Rent").
+		AssertInertiaMatches(func(props *webtest.JSON) { props.Count("categories", 1) })
+	acting.Get("/entries").
+		AssertProp("categories.0.name", "Rent").
+		AssertProp("categories.1.name", "Interest").
+		AssertInertiaMatches(func(props *webtest.JSON) { props.Count("categories", 2) })
+}
+
+func TestThePaginationLinksKeepTheFilters(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	category := client.Create(factories.Category.For("user", user))
+	for range 21 {
+		client.Create(factories.LedgerEntry.For("user", user).For("category", category), entryOn("2026-01-15", models.KindExpense))
+	}
+
+	links := client.ActingAs(&user).
+		Get(fmt.Sprintf("/entries?kind=expense&month=2026-01&category_id=%d", category.ID)).
+		AssertProp("entries.total", 21).
+		Prop[[]struct {
+		URL *string `json:"url"`
+	}]("entries.links")
+
+	var carried int
+	for _, link := range links {
+		if link.URL == nil || !strings.Contains(*link.URL, "page=2") {
+			continue
+		}
+		carried++
+		for _, want := range []string{"kind=expense", "month=2026-01", fmt.Sprintf("category_id=%d", category.ID)} {
+			if !strings.Contains(*link.URL, want) {
+				t.Fatalf("next-page link %q lacks %s", *link.URL, want)
+			}
+		}
+	}
+	if carried == 0 {
+		t.Fatalf("links %v: no link to page 2", links)
+	}
 }

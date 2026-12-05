@@ -303,3 +303,29 @@ func TestAnInvalidUTF8FileNameIsStoredAsAValidOne(t *testing.T) {
 		t.Fatalf("attachment_name %v, want the valid name badname.png", entry.AttachmentName)
 	}
 }
+
+func TestANewFileWinsOverRemoveAttachmentOnUpdate(t *testing.T) {
+	client := tests.New(t, laraveltest.FakeDisk())
+	user := client.Create(factories.User)
+	entry := entryWithFile(t, client, user, "old.pdf", []byte("old"))
+	oldPath := *entry.AttachmentPath
+	category, err := model.Query[models.Category]().WhereEq("id", entry.CategoryID).First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	form := entryForm(category, map[string]string{"remove_attachment": "1"})
+	form.Set("_method", "PUT")
+	client.ActingAs(&user).From("/entries").
+		Upload(fmt.Sprintf("/entries/%d", entry.ID), form, webtest.FakeImage("attachment", "new.png", 8, 8)).
+		AssertRedirect("/entries")
+
+	updated := onlyEntry(t, client)
+	if updated.AttachmentPath == nil || *updated.AttachmentPath == oldPath || *updated.AttachmentName != "new.png" {
+		t.Fatalf("row %v / %v: the new file did not win", updated.AttachmentPath, updated.AttachmentName)
+	}
+	client.Disk("local").AssertMissing(oldPath).AssertExists(*updated.AttachmentPath)
+	if files := storedFiles(t, client, "entries"); len(files) != 1 {
+		t.Fatalf("files %v, want only the new one", files)
+	}
+}

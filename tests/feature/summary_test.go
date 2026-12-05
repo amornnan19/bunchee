@@ -2,7 +2,9 @@ package feature_test
 
 import (
 	"testing"
+	"time"
 
+	"go.laravel.com/date"
 	"go.laravel.com/numeric"
 	"go.laravel.com/webtest"
 
@@ -84,6 +86,24 @@ func TestTheSummaryCountsLiveReceiptsAndEntriesBeforeVAT(t *testing.T) {
 		AssertProp("totals.receipts", "0.00")
 }
 
+func TestReceiptsOnTheYearBoundaryBelongToTheirOwnYear(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	customer := client.Create(factories.Customer.For("user", user))
+	for day, subtotal := range map[string]string{"2024-12-31": "5.00", "2025-12-31": "300.00", "2026-01-01": "50.00"} {
+		client.Create(factories.Document.For("user", user).For("customer", customer), receiptOn(day, subtotal, models.Receipt, models.StatusClosed))
+	}
+
+	acting := client.ActingAs(&user)
+	acting.Get("/summary?year=2025").
+		AssertProp("months.11.receipts", "300.00").
+		AssertProp("months.0.receipts", "0.00").
+		AssertProp("totals.receipts", "300.00")
+	acting.Get("/summary?year=2026").
+		AssertProp("months.0.receipts", "50.00").
+		AssertProp("totals.receipts", "50.00")
+}
+
 func TestTheSummaryAlwaysHasTwelveMonthsAndExcludesOtherUsers(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
@@ -134,4 +154,27 @@ func TestTheDashboardCarriesThisMonthsFigures(t *testing.T) {
 		AssertProp("month_income", "1200.00").
 		AssertProp("month_expenses", "500.00").
 		AssertProp("month_net", "700.00")
+}
+
+func TestTheDashboardIgnoresOtherMonthsOfTheYear(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	customer := client.Create(factories.Customer.For("user", user))
+	category := client.Create(factories.Category.For("user", user))
+	today := actions.Today(client.Context())
+	// Another month of the same year; the factory may date it after today.
+	other := time.January
+	if today.Month == time.January {
+		other = time.February
+	}
+	otherDay := date.Date{Year: today.Year, Month: other, Day: 10}.String()
+
+	client.Create(factories.LedgerEntry.For("user", user).For("category", category), entryOf(today.String(), "500.00", models.KindExpense))
+	client.Create(factories.LedgerEntry.For("user", user).For("category", category), entryOf(otherDay, "9000.00", models.KindExpense))
+	client.Create(factories.Document.For("user", user).For("customer", customer), receiptOn(otherDay, "7000.00", models.Receipt, models.StatusClosed))
+
+	client.ActingAs(&user).Get("/dashboard").
+		AssertProp("month_income", "0.00").
+		AssertProp("month_expenses", "500.00").
+		AssertProp("month_net", "-500.00")
 }

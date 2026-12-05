@@ -7,6 +7,7 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
+	"go.laravel.com/webtest"
 
 	"app/database/factories"
 	"app/models"
@@ -61,14 +62,18 @@ func TestTheIndexListsOnlyOwnCategoriesByKind(t *testing.T) {
 	client.Create(factories.Category.For("user", userA), categoryNamed(models.KindExpense, "Beta"))
 	client.Create(factories.Category.For("user", userA), categoryNamed(models.KindExpense, "Alpha"))
 	client.Create(factories.Category.For("user", userA), categoryNamed(models.KindIncome, "Gamma"))
-	client.Create(factories.Category.For("user", userB), categoryNamed(models.KindExpense, "Rival"))
+	client.Create(factories.Category.For("user", userB), categoryNamed(models.KindExpense, "Aaa rival"))
+	client.Create(factories.Category.For("user", userB), categoryNamed(models.KindIncome, "Aaa rival income"))
 
 	client.ActingAs(&userA).Get("/categories").
 		AssertOK().
 		AssertInertia("Categories/Index").
 		AssertProp("expense.0.name", "Alpha").
 		AssertProp("expense.1.name", "Beta").
-		AssertProp("income.0.name", "Gamma")
+		AssertProp("income.0.name", "Gamma").
+		AssertInertiaMatches(func(props *webtest.JSON) {
+			props.Count("expense", 2).Count("income", 1)
+		})
 }
 
 func TestStoringACategoryCreatesItForTheUser(t *testing.T) {

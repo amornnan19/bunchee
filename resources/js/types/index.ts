@@ -25,6 +25,15 @@ export interface Customer {
     phone: string | null;
 }
 
+export type EntryKind = 'expense' | 'income';
+
+export interface Category {
+    id: number;
+    kind: EntryKind;
+    name: string;
+    entries_count?: number;
+}
+
 export type DocumentType = 'quotation' | 'invoice' | 'receipt';
 export type DocumentStatus = 'open' | 'closed' | 'void';
 

@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/handlers/business"
+	"app/handlers/categories"
 	"app/handlers/customers"
 	"app/handlers/dashboard"
 	"app/handlers/documentconversions"
@@ -57,6 +58,13 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Middleware(middleware.ThrottlePerMinute(30)).Get("/documents/{document}/pdf", documentpdfs.Show)
 		route.Post("/documents/{document}/conversion", documentconversions.Store)
 		route.Post("/documents/{document}/void", documentvoids.Store)
+
+		route.Resource("categories", routing.Resource{
+			Index:   categories.Index,
+			Store:   categories.Store,
+			Update:  categories.Update,
+			Destroy: categories.Destroy,
+		})
 
 		route.Singleton("business", routing.Singleton{
 			Edit:   business.Edit,

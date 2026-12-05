@@ -12,6 +12,18 @@ const statusLabels: Record<DocumentType, Record<DocumentStatus, string>> = {
     receipt: { open: 'ออกแล้ว', closed: 'ออกแล้ว', void: 'ยกเลิก' },
 };
 
+/** The status filter's label when the list is not narrowed to one type, so the type's own wording is unknown. */
+const anyTypeStatusLabels: Record<DocumentStatus, string> = { open: 'เปิดอยู่', closed: 'ปิดแล้ว', void: 'ยกเลิก' };
+
+export function statusFilterLabel(type: string, status: DocumentStatus) {
+    return type in typeLabels ? statusLabel(type as DocumentType, status) : anyTypeStatusLabels[status];
+}
+
+/** A receipt of a VAT-registered business is also its tax invoice, like the printed title. */
+export function documentTitle(type: DocumentType, vatRegistered: boolean) {
+    return type === 'receipt' && vatRegistered ? 'ใบเสร็จรับเงิน/ใบกำกับภาษี' : typeLabels[type];
+}
+
 export function statusLabel(type: DocumentType, status: DocumentStatus) {
     return statusLabels[type][status];
 }
@@ -29,6 +41,20 @@ export function formatMoney(amount: string) {
     const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 
     return `${grouped}.${fraction.padEnd(2, '0').slice(0, 2)}`;
+}
+
+/** `1.00` becomes `1`, `12.5000` becomes `12.5`, `1000` becomes `1,000`, like the printed quantity. */
+export function formatQuantity(quantity: string) {
+    const [whole, fraction = ''] = quantity.split('.');
+    const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    const trimmed = fraction.replace(/0+$/, '');
+
+    return trimmed ? `${grouped}.${trimmed}` : grouped;
+}
+
+/** `00000` is the head office; anything else is `สาขาที่ 00001`, like the printed branch. */
+export function branchLabel(code: string) {
+    return code === '00000' ? 'สำนักงานใหญ่' : `สาขาที่ ${code}`;
 }
 
 /** Reads text with at most two decimals as an integer of hundredths; anything else counts as zero. */

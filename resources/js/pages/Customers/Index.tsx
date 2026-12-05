@@ -42,17 +42,17 @@ export default function Index({ customers, filters }: Props) {
                         <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
                             <tr>
                                 <th className="px-4 py-2 font-medium">ชื่อ</th>
-                                <th className="px-4 py-2 font-medium">เลขผู้เสียภาษี</th>
-                                <th className="px-4 py-2 font-medium">ติดต่อ</th>
+                                <th className="hidden px-4 py-2 font-medium sm:table-cell">เลขผู้เสียภาษี</th>
+                                <th className="hidden px-4 py-2 font-medium sm:table-cell">ติดต่อ</th>
                                 <th className="px-4 py-2" />
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
                             {customers.data.map((customer) => (
                                 <tr key={customer.id}>
-                                    <td className="px-4 py-2 text-slate-900">{customer.name}</td>
-                                    <td className="px-4 py-2 text-slate-600">{customer.tax_id}</td>
-                                    <td className="px-4 py-2 text-slate-600">
+                                    <td className="min-w-40 px-4 py-2 text-slate-900">{customer.name}</td>
+                                    <td className="hidden px-4 py-2 text-slate-600 sm:table-cell">{customer.tax_id}</td>
+                                    <td className="hidden px-4 py-2 text-slate-600 sm:table-cell">
                                         {[customer.contact_name, customer.phone].filter(Boolean).join(' · ')}
                                     </td>
                                     <td className="px-4 py-2">
@@ -68,7 +68,7 @@ export default function Index({ customers, filters }: Props) {
                                                 method="delete"
                                                 as="button"
                                                 onBefore={() => confirm('ลบลูกค้ารายนี้?')}
-                                                className={buttonClass('danger', 'min-h-8 px-3 py-1')}
+                                                className={buttonClass('dangerOutline', 'min-h-8 px-3 py-1')}
                                             >
                                                 ลบ
                                             </Link>

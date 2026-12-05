@@ -239,10 +239,10 @@ func TestStoringWithoutABusinessRedirectsToTheBusinessForm(t *testing.T) {
 
 	acting.Post("/documents", documentForm(client, customer.ID, "invoice", nil)).
 		AssertRedirect("/business/edit").
-		AssertSessionHas("status", "กรอกข้อมูลกิจการก่อนสร้างเอกสาร")
+		AssertSessionHas("error", "กรอกข้อมูลกิจการก่อนสร้างเอกสาร")
 	acting.Get("/documents/create").
 		AssertRedirect("/business/edit").
-		AssertSessionHas("status", "กรอกข้อมูลกิจการก่อนสร้างเอกสาร")
+		AssertSessionHas("error", "กรอกข้อมูลกิจการก่อนสร้างเอกสาร")
 
 	client.AssertDatabaseEmpty("documents")
 	client.AssertDatabaseEmpty("document_sequences")
@@ -407,10 +407,10 @@ func TestDocumentsThatCannotBeEditedAreRefusedAndUnchanged(t *testing.T) {
 				"items[0][description]": "Changed",
 			})).
 				AssertRedirectBack().
-				AssertSessionHas("status", notEditable)
+				AssertSessionHas("error", notEditable)
 			acting.Get(fmt.Sprintf("/documents/%d/edit", doc.ID)).
 				AssertRedirect(fmt.Sprintf("/documents/%d", doc.ID)).
-				AssertSessionHas("status", notEditable)
+				AssertSessionHas("error", notEditable)
 
 			fresh := reload(t, client, doc)
 			if fresh.Total.String() != "0.00" || fresh.Status != doc.Status {
@@ -455,12 +455,42 @@ func TestConvertingAQuotationIssuesAnInvoiceAndClosesTheQuotation(t *testing.T) 
 		t.Errorf("items are %+v", items)
 	}
 
-	acting.Post(path, url.Values{}).AssertRedirectBack().AssertSessionHas("status", notConvertibl)
+	acting.Post(path, url.Values{}).AssertRedirectBack().AssertSessionHas("error", notConvertibl)
 	client.AssertDatabaseCount("documents", 2)
 
 	acting.Get(fmt.Sprintf("/documents/%d", invoice.ID)).
 		AssertInertia("Documents/Show").
 		AssertProp("source.number", quotation.Number)
+	acting.Get(fmt.Sprintf("/documents/%d", quotation.ID)).
+		AssertInertia("Documents/Show").
+		AssertProp("issued.number", invoice.Number).
+		AssertProp("issued.type", "invoice")
+}
+
+func TestAClosedDocumentLinksOnlyToALiveDocumentOfItsOwnerIssuedFromIt(t *testing.T) {
+	client := tests.New(t)
+	s := newShop(client, false)
+	other := newShop(client, false)
+	acting := client.ActingAs(&s.user)
+	quotation := createDocument(client, s, withStatus(models.Quotation, models.StatusClosed))
+	issuedFrom := func(shop shop, status models.DocumentStatus) models.Document {
+		return createDocument(client, shop, func(d *models.Document) {
+			d.Type = models.Invoice
+			d.Status = status
+			d.SourceDocumentID = &quotation.ID
+		})
+	}
+	issuedFrom(s, models.StatusVoid)
+	issuedFrom(other, models.StatusOpen)
+
+	acting.Get(fmt.Sprintf("/documents/%d", quotation.ID)).AssertInertia("Documents/Show").AssertPropMissing("issued")
+
+	live := issuedFrom(s, models.StatusClosed)
+
+	acting.Get(fmt.Sprintf("/documents/%d", quotation.ID)).
+		AssertInertia("Documents/Show").
+		AssertProp("issued.id", live.ID).
+		AssertProp("issued.number", live.Number)
 }
 
 func TestConvertingAnInvoiceIssuesAReceipt(t *testing.T) {
@@ -496,7 +526,7 @@ func TestDocumentsThatCannotBeConvertedAreRefused(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			acting.Post(fmt.Sprintf("/documents/%d/conversion", doc.ID), url.Values{}).
 				AssertRedirectBack().
-				AssertSessionHas("status", notConvertibl)
+				AssertSessionHas("error", notConvertibl)
 
 			if reload(t, client, doc).Status != doc.Status {
 				t.Error("the status changed")
@@ -531,10 +561,10 @@ func TestAClosedInvoiceCannotBeVoided(t *testing.T) {
 
 	acting.Post(fmt.Sprintf("/documents/%d/void", invoice.ID), url.Values{}).
 		AssertRedirectBack().
-		AssertSessionHas("status", notVoidable)
+		AssertSessionHas("error", notVoidable)
 	acting.Post(fmt.Sprintf("/documents/%d/void", voided.ID), url.Values{}).
 		AssertRedirectBack().
-		AssertSessionHas("status", notVoidable)
+		AssertSessionHas("error", notVoidable)
 
 	if reload(t, client, invoice).Status != models.StatusClosed || reload(t, client, voided).Status != models.StatusVoid {
 		t.Error("a status changed")
@@ -555,7 +585,7 @@ func TestVoidingAReceiptReopensItsInvoice(t *testing.T) {
 	// The invoice is closed, so it cannot be voided until the receipt is.
 	acting.Post(fmt.Sprintf("/documents/%d/void", invoice.ID), url.Values{}).
 		AssertRedirectBack().
-		AssertSessionHas("status", notVoidable)
+		AssertSessionHas("error", notVoidable)
 
 	acting.Post(fmt.Sprintf("/documents/%d/void", receipt.ID), url.Values{}).
 		AssertRedirectBack().

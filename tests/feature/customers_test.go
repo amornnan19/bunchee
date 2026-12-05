@@ -143,7 +143,7 @@ func TestDeletingACustomerWithDocumentsIsRefused(t *testing.T) {
 
 	client.ActingAs(&user).From("/customers").Delete(fmt.Sprintf("/customers/%d", customer.ID)).
 		AssertRedirectBack().
-		AssertSessionHas("status", "ลบไม่ได้ ลูกค้ารายนี้มีเอกสารแล้ว")
+		AssertSessionHas("error", "ลบไม่ได้ ลูกค้ารายนี้มีเอกสารแล้ว")
 
 	client.AssertModelExists(&customer)
 }

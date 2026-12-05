@@ -20,7 +20,7 @@ func Store(r *web.Request) *web.Response {
 
 	doc, err := actions.ConvertDocument(r, user, source.ID)
 	if errors.Is(err, actions.ErrNotConvertible) {
-		return web.Back().With("status", "ออกเอกสารต่อไม่ได้ เอกสารนี้ปิดหรือยกเลิกแล้ว")
+		return web.Back().With("error", "ออกเอกสารต่อไม่ได้ เอกสารนี้ปิดหรือยกเลิกแล้ว")
 	}
 	if err != nil {
 		return web.Fail(err)

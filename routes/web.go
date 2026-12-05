@@ -54,7 +54,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 			Edit:   documents.Edit,
 			Update: documents.Update,
 		})
-		route.Get("/documents/{document}/pdf", documentpdfs.Show)
+		route.Middleware(middleware.ThrottlePerMinute(30)).Get("/documents/{document}/pdf", documentpdfs.Show)
 		route.Post("/documents/{document}/conversion", documentconversions.Store)
 		route.Post("/documents/{document}/void", documentvoids.Store)
 

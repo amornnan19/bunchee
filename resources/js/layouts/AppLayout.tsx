@@ -11,7 +11,7 @@ const nav = [
 ];
 
 export default function AppLayout({ children }: { children: ReactNode }) {
-    const { name, status, auth } = usePage().props;
+    const { name, status, error, auth } = usePage().props;
     const path = usePage().url.split('?')[0];
 
     return (
@@ -57,6 +57,14 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                         className="mb-6 rounded-md border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-900"
                     >
                         {status}
+                    </div>
+                )}
+                {error && (
+                    <div
+                        role="alert"
+                        className="mb-6 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900"
+                    >
+                        {error}
                     </div>
                 )}
                 {children}

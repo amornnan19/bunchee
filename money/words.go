@@ -16,7 +16,10 @@ var thaiPlaces = [...]string{"", "สิบ", "ร้อย", "พัน", "ห�
 // BahtText writes an amount in Thai: `หนึ่งร้อยเอ็ดบาทถ้วน`, or with satang `สิบบาทหนึ่งสตางค์`. The amount is rounded
 // to two decimals first.
 func BahtText(amount numeric.Decimal) string {
-	baht, satang := split(amount)
+	baht, satang, ok := split(amount)
+	if !ok {
+		return figures(amount) + " บาท"
+	}
 
 	var text strings.Builder
 	if baht > 0 || satang == 0 {
@@ -77,12 +80,16 @@ var englishUnits = [...]string{
 
 var englishTens = [...]string{"", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"}
 
-var englishScales = [...]string{"", "Thousand", "Million", "Billion", "Trillion"}
+// englishScales covers every group an int64 can hold, up to quintillion (10^18).
+var englishScales = [...]string{"", "Thousand", "Million", "Billion", "Trillion", "Quadrillion", "Quintillion"}
 
 // EnglishText writes an amount in English: `One Hundred Baht Only`, or with satang
 // `One Thousand Two Hundred Thirty-Four Baht and Fifty Satang`. The amount is rounded to two decimals first.
 func EnglishText(amount numeric.Decimal) string {
-	baht, satang := split(amount)
+	baht, satang, ok := split(amount)
+	if !ok {
+		return figures(amount) + " Baht"
+	}
 
 	switch {
 	case satang == 0:
@@ -135,11 +142,20 @@ func englishHundreds(n int64) string {
 }
 
 // split returns the whole baht and the satang of an amount rounded to two decimals. Documents never carry a
-// negative total, so the sign is dropped.
-func split(amount numeric.Decimal) (baht, satang int64) {
+// negative total, so the sign is dropped. ok is false when the baht do not fit an int64, which no stored total
+// reaches.
+func split(amount numeric.Decimal) (baht, satang int64, ok bool) {
 	whole, fraction, _ := strings.Cut(amount.Abs().Round(2).String(), ".")
-	baht, _ = strconv.ParseInt(whole, 10, 64)
-	satang, _ = strconv.ParseInt((fraction + "00")[:2], 10, 64)
+	baht, err := strconv.ParseInt(whole, 10, 64)
+	if err != nil {
+		return 0, 0, false
+	}
+	satang, err = strconv.ParseInt((fraction + "00")[:2], 10, 64)
 
-	return baht, satang
+	return baht, satang, err == nil
+}
+
+// figures writes an amount too large for words as digits.
+func figures(amount numeric.Decimal) string {
+	return amount.Abs().Round(2).String()
 }

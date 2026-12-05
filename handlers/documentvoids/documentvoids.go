@@ -19,7 +19,7 @@ func Store(r *web.Request) *web.Response {
 
 	err = actions.VoidDocument(r, user, doc.ID)
 	if errors.Is(err, actions.ErrNotVoidable) {
-		return web.Back().With("status", "ยกเลิกไม่ได้ เอกสารนี้ถูกนำไปออกเอกสารต่อแล้ว")
+		return web.Back().With("error", "ยกเลิกไม่ได้ เอกสารนี้ถูกนำไปออกเอกสารต่อแล้ว")
 	}
 	if err != nil {
 		return web.Fail(err)

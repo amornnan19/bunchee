@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 
@@ -24,6 +25,9 @@ import (
 // The framework's test copies are named <database>_test_<n>; match the database name, not the whole URL.
 var testDatabaseURL = regexp.MustCompile(`/[^/?@]+_test_\d+(\?.*)?$`)
 
+// raceEmailDomain marks the users that the race tests commit, so a later run can find and delete leftovers.
+const raceEmailDomain = "@race.test.invalid"
+
 // committed opens a pool of its own on the test database copy and commits a user with a business and a customer
 // through it, so goroutines get real transactions on separate connections, which the per-test transaction cannot
 // give. The rows are removed again when the test ends.
@@ -41,7 +45,14 @@ func committed(t *testing.T) (ctx context.Context, user models.User, customer mo
 	}
 	ctx = pool.Context(client.Context())
 
-	user, err = factories.User.Create(ctx)
+	// A killed run skips t.Cleanup and leaves committed rows behind, which redden other tests; clear them first.
+	if _, err := model.Query[models.User]().WhereLike("email", "%"+raceEmailDomain, false).Delete(ctx); err != nil {
+		t.Fatalf("removing the users that earlier race runs left behind: %v", err)
+	}
+
+	user, err = factories.User.Create(ctx, func(u *models.User) {
+		u.Email = strings.Replace(u.Email, "@", ".", 1) + raceEmailDomain
+	})
 	if err != nil {
 		t.Fatal(err)
 	}

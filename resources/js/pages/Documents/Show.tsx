@@ -2,13 +2,21 @@ import { Link } from '@inertiajs/react';
 
 import { buttonClass } from '../../components/Button';
 import PageHeader from '../../components/PageHeader';
+import StatusPill from '../../components/StatusPill';
 import AppLayout from '../../layouts/AppLayout';
-import { formatDate, formatMoney, statusLabel, typeLabels } from '../../lib/documents';
-import type { DocumentType, Party, SalesDocument } from '../../types';
+import { branchLabel, documentTitle, formatDate, formatMoney, formatQuantity } from '../../lib/documents';
+import type { DocumentItem, DocumentType, Party, SalesDocument } from '../../types';
 
 interface Props {
     document: SalesDocument;
-    source?: { id: number; number: string; type: DocumentType };
+    source?: DocumentLink;
+    issued?: DocumentLink;
+}
+
+interface DocumentLink {
+    id: number;
+    number: string;
+    type: DocumentType;
 }
 
 const convertLabels: Partial<Record<DocumentType, string>> = {
@@ -16,17 +24,17 @@ const convertLabels: Partial<Record<DocumentType, string>> = {
     invoice: 'ออกใบเสร็จ',
 };
 
-export default function Show({ document: doc, source }: Props) {
+export default function Show({ document: doc, source, issued }: Props) {
     const open = doc.status === 'open';
     const editable = open && doc.type !== 'receipt';
     const convertLabel = convertLabels[doc.type];
 
     return (
         <AppLayout>
-            <PageHeader title={`${typeLabels[doc.type]} ${doc.number}`}>
-                <span className="rounded-full border border-slate-300 bg-white px-3 py-1 text-sm text-slate-700">
-                    {statusLabel(doc.type, doc.status)}
-                </span>
+            <PageHeader
+                title={`${documentTitle(doc.type, doc.vat_registered)} ${doc.number}`}
+                badge={<StatusPill type={doc.type} status={doc.status} />}
+            >
                 <a href={`/documents/${doc.id}/pdf`} className={buttonClass('secondary')}>
                     ดาวน์โหลด PDF
                 </a>
@@ -46,7 +54,7 @@ export default function Show({ document: doc, source }: Props) {
                         method="post"
                         as="button"
                         onBefore={() => confirm('ยกเลิกเอกสารนี้? ยกเลิกแล้วแก้กลับไม่ได้')}
-                        className={buttonClass('danger')}
+                        className={buttonClass('dangerOutline')}
                     >
                         ยกเลิกเอกสาร
                     </Link>
@@ -79,6 +87,16 @@ export default function Show({ document: doc, source }: Props) {
                             </dd>
                         </div>
                     )}
+                    {issued && (
+                        <div className="flex gap-2">
+                            <dt className="text-slate-600">ออกเป็น</dt>
+                            <dd>
+                                <Link href={`/documents/${issued.id}`} className="text-accent hover:underline">
+                                    {issued.number}
+                                </Link>
+                            </dd>
+                        </div>
+                    )}
                 </dl>
 
                 <div className="grid gap-6 sm:grid-cols-2">
@@ -86,34 +104,7 @@ export default function Show({ document: doc, source }: Props) {
                     <PartyBlock title="ลูกค้า" party={doc.buyer} />
                 </div>
 
-                <div className="overflow-x-auto">
-                    <table className="w-full min-w-[32rem] text-left text-sm">
-                        <thead className="border-b border-slate-200 text-slate-600">
-                            <tr>
-                                <th className="py-2 pr-3 font-medium">ลำดับ</th>
-                                <th className="px-3 py-2 font-medium">รายการ</th>
-                                <th className="px-3 py-2 text-right font-medium">จำนวน</th>
-                                <th className="px-3 py-2 font-medium">หน่วย</th>
-                                <th className="px-3 py-2 text-right font-medium">ราคาต่อหน่วย</th>
-                                <th className="py-2 pl-3 text-right font-medium">จำนวนเงิน</th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100">
-                            {(doc.items ?? []).map((item) => (
-                                <tr key={item.id}>
-                                    <td className="py-2 pr-3 text-slate-600">{item.position}</td>
-                                    <td className="whitespace-pre-line px-3 py-2 text-slate-900">{item.description}</td>
-                                    <td className="px-3 py-2 text-right tabular-nums">{formatMoney(item.quantity)}</td>
-                                    <td className="px-3 py-2 text-slate-600">{item.unit}</td>
-                                    <td className="px-3 py-2 text-right tabular-nums">
-                                        {formatMoney(item.unit_price)}
-                                    </td>
-                                    <td className="py-2 pl-3 text-right tabular-nums">{formatMoney(item.amount)}</td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
+                <ItemsList items={doc.items ?? []} />
 
                 <dl className="ml-auto grid w-full max-w-xs grid-cols-2 gap-x-4 gap-y-1 text-sm">
                     <dt className="text-slate-600">รวมเป็นเงิน</dt>
@@ -139,6 +130,57 @@ export default function Show({ document: doc, source }: Props) {
     );
 }
 
+function ItemsList({ items }: { items: DocumentItem[] }) {
+    return (
+        <>
+            <ul className="divide-y divide-slate-100 text-sm sm:hidden">
+                {items.map((item) => (
+                    <li key={item.id} className="flex flex-col gap-1 py-3 first:pt-0">
+                        <p className="break-words whitespace-pre-line text-slate-900">
+                            {item.position}. {item.description}
+                        </p>
+                        <div className="flex items-baseline justify-between gap-3">
+                            <span className="min-w-0 text-slate-600">
+                                {formatQuantity(item.quantity)}
+                                {item.unit && ` ${item.unit}`} × {formatMoney(item.unit_price)}
+                            </span>
+                            <span className="font-medium whitespace-nowrap tabular-nums text-slate-900">
+                                {formatMoney(item.amount)}
+                            </span>
+                        </div>
+                    </li>
+                ))}
+            </ul>
+            <div className="hidden overflow-x-auto sm:block">
+                <table className="w-full min-w-[32rem] text-left text-sm">
+                    <thead className="border-b border-slate-200 text-slate-600">
+                        <tr>
+                            <th className="py-2 pr-3 font-medium">ลำดับ</th>
+                            <th className="px-3 py-2 font-medium">รายการ</th>
+                            <th className="px-3 py-2 text-right font-medium">จำนวน</th>
+                            <th className="px-3 py-2 font-medium">หน่วย</th>
+                            <th className="px-3 py-2 text-right font-medium">ราคาต่อหน่วย</th>
+                            <th className="py-2 pl-3 text-right font-medium">จำนวนเงิน</th>
+                        </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                        {items.map((item) => (
+                            <tr key={item.id}>
+                                <td className="py-2 pr-3 text-slate-600">{item.position}</td>
+                                <td className="px-3 py-2 whitespace-pre-line text-slate-900">{item.description}</td>
+                                <td className="px-3 py-2 text-right tabular-nums">{formatQuantity(item.quantity)}</td>
+                                <td className="px-3 py-2 text-slate-600">{item.unit}</td>
+                                <td className="px-3 py-2 text-right tabular-nums">{formatMoney(item.unit_price)}</td>
+                                <td className="py-2 pl-3 text-right tabular-nums">{formatMoney(item.amount)}</td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
+        </>
+    );
+}
+
 function PartyBlock({ title, party }: { title: string; party: Party }) {
     return (
         <div className="text-sm">
@@ -148,7 +190,7 @@ function PartyBlock({ title, party }: { title: string; party: Party }) {
             {party.tax_id && (
                 <p className="text-slate-600">
                     เลขประจำตัวผู้เสียภาษี {party.tax_id}
-                    {party.branch_code && ` สาขา ${party.branch_code}`}
+                    {party.branch_code && ` ${branchLabel(party.branch_code)}`}
                 </p>
             )}
             {party.phone && <p className="text-slate-600">{party.phone}</p>}

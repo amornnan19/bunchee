@@ -1,5 +1,5 @@
 import { Link, useForm } from '@inertiajs/react';
-import type { FormEvent } from 'react';
+import { Fragment, type FormEvent } from 'react';
 
 import Button, { buttonClass } from '../../components/Button';
 import Field from '../../components/Field';
@@ -147,8 +147,8 @@ export default function Form({ action, method, type, customers, business, today 
             <div className="flex flex-col gap-2">
                 {errors.items && <p className="text-sm text-danger">{errors.items}</p>}
                 <div className="overflow-x-auto rounded-md border border-slate-200 bg-white">
-                    <table className="w-full min-w-[44rem] text-left text-sm">
-                        <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
+                    <table className="block w-full text-left text-sm sm:table sm:min-w-[44rem]">
+                        <thead className="hidden border-b border-slate-200 bg-slate-50 text-slate-600 sm:table-header-group">
                             <tr>
                                 <th className="px-3 py-2 font-medium">รายการ</th>
                                 <th className="w-24 px-3 py-2 font-medium">จำนวน</th>
@@ -158,67 +158,89 @@ export default function Form({ action, method, type, customers, business, today 
                                 <th className="w-16 px-3 py-2" />
                             </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-100">
-                            {data.items.map((item, index) => (
-                                <tr key={index} className="align-top">
-                                    <td className="px-3 py-2">
-                                        <ItemInput
-                                            name={`items.${index}.description`}
-                                            label="รายการ"
-                                            value={item.description}
-                                            onChange={(value) => setItem(index, 'description', value)}
-                                            error={errors[`items.${index}.description` as keyof typeof errors]}
-                                        />
-                                    </td>
-                                    <td className="px-3 py-2">
-                                        <ItemInput
-                                            name={`items.${index}.quantity`}
-                                            label="จำนวน"
-                                            inputMode="decimal"
-                                            value={item.quantity}
-                                            onChange={(value) => setItem(index, 'quantity', value)}
-                                            error={errors[`items.${index}.quantity` as keyof typeof errors]}
-                                        />
-                                    </td>
-                                    <td className="px-3 py-2">
-                                        <ItemInput
-                                            name={`items.${index}.unit`}
-                                            label="หน่วย"
-                                            value={item.unit}
-                                            onChange={(value) => setItem(index, 'unit', value)}
-                                            error={errors[`items.${index}.unit` as keyof typeof errors]}
-                                        />
-                                    </td>
-                                    <td className="px-3 py-2">
-                                        <ItemInput
-                                            name={`items.${index}.unit_price`}
-                                            label="ราคาต่อหน่วย"
-                                            inputMode="decimal"
-                                            value={item.unit_price}
-                                            onChange={(value) => setItem(index, 'unit_price', value)}
-                                            error={errors[`items.${index}.unit_price` as keyof typeof errors]}
-                                        />
-                                    </td>
-                                    <td className="px-3 py-4 text-right tabular-nums text-slate-900">
-                                        {formatMoney(totals.amounts[index])}
-                                    </td>
-                                    <td className="px-3 py-2">
-                                        <Button
-                                            variant="secondary"
-                                            className="min-h-8 px-3 py-1"
-                                            disabled={data.items.length === 1}
-                                            onClick={() =>
-                                                setData(
-                                                    'items',
-                                                    data.items.filter((_, i) => i !== index),
-                                                )
-                                            }
-                                        >
-                                            ลบ
-                                        </Button>
-                                    </td>
-                                </tr>
-                            ))}
+                        <tbody className="block divide-y divide-slate-100 sm:table-row-group">
+                            {data.items.map((item, index) => {
+                                const messages = itemMessages(errors, index);
+
+                                return (
+                                    <Fragment key={index}>
+                                        <tr className="grid grid-cols-3 items-end gap-x-2 gap-y-3 p-3 align-top sm:table-row sm:p-0">
+                                            <td className="col-span-3 sm:table-cell sm:px-3 sm:py-2">
+                                                <ItemInput
+                                                    index={index}
+                                                    field="description"
+                                                    label="รายการ"
+                                                    value={item.description}
+                                                    onChange={(value) => setItem(index, 'description', value)}
+                                                    invalid={hasError(errors, index, 'description')}
+                                                />
+                                            </td>
+                                            <td className="sm:table-cell sm:px-3 sm:py-2">
+                                                <ItemInput
+                                                    index={index}
+                                                    field="quantity"
+                                                    label="จำนวน"
+                                                    inputMode="decimal"
+                                                    value={item.quantity}
+                                                    onChange={(value) => setItem(index, 'quantity', value)}
+                                                    invalid={hasError(errors, index, 'quantity')}
+                                                />
+                                            </td>
+                                            <td className="sm:table-cell sm:px-3 sm:py-2">
+                                                <ItemInput
+                                                    index={index}
+                                                    field="unit"
+                                                    label="หน่วย"
+                                                    value={item.unit}
+                                                    onChange={(value) => setItem(index, 'unit', value)}
+                                                    invalid={hasError(errors, index, 'unit')}
+                                                />
+                                            </td>
+                                            <td className="sm:table-cell sm:px-3 sm:py-2">
+                                                <ItemInput
+                                                    index={index}
+                                                    field="unit_price"
+                                                    label="ราคาต่อหน่วย"
+                                                    inputMode="decimal"
+                                                    value={item.unit_price}
+                                                    onChange={(value) => setItem(index, 'unit_price', value)}
+                                                    invalid={hasError(errors, index, 'unit_price')}
+                                                />
+                                            </td>
+                                            <td className="col-span-2 flex items-baseline justify-between gap-2 text-slate-900 tabular-nums sm:table-cell sm:px-3 sm:py-4 sm:text-right">
+                                                <span className="text-slate-600 sm:hidden">จำนวนเงิน</span>
+                                                <span className="whitespace-nowrap">
+                                                    {formatMoney(totals.amounts[index])}
+                                                </span>
+                                            </td>
+                                            <td className="flex justify-end sm:table-cell sm:px-3 sm:py-2">
+                                                <Button
+                                                    variant="secondary"
+                                                    className="min-h-8 px-3 py-1"
+                                                    disabled={data.items.length === 1}
+                                                    onClick={() =>
+                                                        setData(
+                                                            'items',
+                                                            data.items.filter((_, i) => i !== index),
+                                                        )
+                                                    }
+                                                >
+                                                    ลบ
+                                                </Button>
+                                            </td>
+                                        </tr>
+                                        {messages.length > 0 && (
+                                            <tr className="block px-3 pb-3 sm:table-row sm:p-0">
+                                                <td colSpan={6} className="block sm:table-cell sm:px-3 sm:pb-2">
+                                                    <p id={`items-${index}-errors`} className="text-sm text-danger">
+                                                        {messages.join(' ')}
+                                                    </p>
+                                                </td>
+                                            </tr>
+                                        )}
+                                    </Fragment>
+                                );
+                            })}
                         </tbody>
                     </table>
                 </div>
@@ -266,34 +288,57 @@ export default function Form({ action, method, type, customers, business, today 
     );
 }
 
+const itemFields = ['description', 'quantity', 'unit', 'unit_price'] as const;
+
+type ItemField = (typeof itemFields)[number];
+
+function itemError(errors: Record<string, string>, index: number, field: ItemField) {
+    return errors[`items.${index}.${field}`];
+}
+
+function hasError(errors: Record<string, string>, index: number, field: ItemField) {
+    return Boolean(itemError(errors, index, field));
+}
+
+/** What is wrong with one item, without the `items.N.` path the server puts in each message. */
+function itemMessages(errors: Record<string, string>, index: number) {
+    const messages = itemFields
+        .map((field) => itemError(errors, index, field))
+        .filter((message): message is string => Boolean(message))
+        .map((message) => message.replace(/items\.\d+\./, ''));
+
+    return [...new Set(messages)];
+}
+
 interface ItemInputProps {
-    name: string;
+    index: number;
+    field: ItemField;
     label: string;
     value: string;
     onChange: (value: string) => void;
-    error?: string;
+    invalid?: boolean;
     inputMode?: 'decimal';
 }
 
-function ItemInput({ name, label, value, onChange, error, inputMode }: ItemInputProps) {
+/** From `sm` up the table header names the column, so the label is for screen readers only. */
+function ItemInput({ index, field, label, value, onChange, invalid, inputMode }: ItemInputProps) {
+    const name = `items.${index}.${field}`;
+
     return (
         <div className="flex flex-col gap-1">
+            <label htmlFor={name} className="text-xs text-slate-600 sm:sr-only">
+                {label}
+            </label>
             <input
                 id={name}
                 name={name}
-                aria-label={label}
                 inputMode={inputMode}
                 value={value}
                 onChange={(event) => onChange(event.target.value)}
-                aria-invalid={error ? true : undefined}
-                aria-describedby={error ? `${name}-error` : undefined}
+                aria-invalid={invalid ? true : undefined}
+                aria-describedby={invalid ? `items-${index}-errors` : undefined}
                 className="min-h-10 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent aria-invalid:border-danger"
             />
-            {error && (
-                <p id={`${name}-error`} className="text-sm text-danger">
-                    {error}
-                </p>
-            )}
         </div>
     );
 }

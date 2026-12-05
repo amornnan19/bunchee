@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
@@ -17,6 +18,7 @@ import (
 	"go.laravel.com/processtest"
 
 	"app/actions"
+	"app/database/factories"
 	"app/models"
 	"app/tests"
 )
@@ -105,6 +107,57 @@ func assertOmits(t *testing.T, html string, unwanted ...string) {
 		if strings.Contains(html, text) {
 			t.Errorf("the document contains %q", text)
 		}
+	}
+}
+
+// element is the text from the first occurrence of start up to and including the next end after it, so that an
+// assertion can be about one element and not about a substring that other figures also contain.
+func element(t *testing.T, html, start, end string) string {
+	t.Helper()
+
+	from := strings.Index(html, start)
+	if from < 0 {
+		t.Fatalf("the document has no %q", start)
+	}
+	to := strings.Index(html[from:], end)
+	if to < 0 {
+		t.Fatalf("the document has no %q after %q", end, start)
+	}
+
+	return html[from : from+to+len(end)]
+}
+
+// withItems makes a document whose items are exactly the given ones, numbered from 1.
+func withItems(t *testing.T, client *laraveltest.Client, s shop, state func(*models.Document), items ...models.DocumentItem) models.Document {
+	t.Helper()
+
+	states := []func(*models.Document){}
+	if state != nil {
+		states = append(states, state)
+	}
+	doc := client.Create(factories.Document.For("user", s.user).For("customer", s.customer), states...)
+	for i, item := range items {
+		client.Create(factories.DocumentItem.For("document", doc), func(m *models.DocumentItem) {
+			m.Position = i + 1
+			m.Description = item.Description
+			m.Quantity = item.Quantity
+			m.Unit = item.Unit
+			m.UnitPrice = item.UnitPrice
+			m.Amount = item.Amount
+		})
+	}
+	doc.Items = itemsOf(t, client, doc)
+
+	return doc
+}
+
+func item(description, unit, quantity, unitPrice, amount string) models.DocumentItem {
+	return models.DocumentItem{
+		Description: description,
+		Quantity:    numeric.MustParse(quantity),
+		Unit:        &unit,
+		UnitPrice:   numeric.MustParse(unitPrice),
+		Amount:      numeric.MustParse(amount),
 	}
 }
 
@@ -228,7 +281,7 @@ func TestAFailedPrintIsAServerErrorAndLeavesNothingBehind(t *testing.T) {
 func TestAThaiVatReceiptIsRenderedWithItsTaxInvoiceTitleAndFigures(t *testing.T) {
 	client := tests.New(t)
 	s := newShop(client, true)
-	doc := printable(t, client, s, func(d *models.Document) {
+	doc := withItems(t, client, s, func(d *models.Document) {
 		d.Type = models.Receipt
 		d.Language = "th"
 		d.VATRegistered = true
@@ -236,8 +289,8 @@ func TestAThaiVatReceiptIsRenderedWithItsTaxInvoiceTitleAndFigures(t *testing.T)
 		d.VATAmount = numeric.MustParse("70.00")
 		d.Total = numeric.MustParse("1070.00")
 		d.Seller = party("Seller Co.", "1234567890123", "00000")
-		d.Buyer = party("Buyer Ltd.", "", "")
-	})
+		d.Buyer = db.NewJSON(models.Party{Name: "Buyer Ltd.", Address: "9 Buyer Street\nBuyer City 20000", TaxID: "0105500000001", BranchCode: "00002"})
+	}, item("Item", "pcs", "1", "1000.00", "1000.00"))
 
 	html := renderHTML(t, client, doc)
 
@@ -245,15 +298,102 @@ func TestAThaiVatReceiptIsRenderedWithItsTaxInvoiceTitleAndFigures(t *testing.T)
 		"ใบเสร็จรับเงิน/ใบกำกับภาษี",
 		"1234567890123",
 		"สำนักงานใหญ่",
-		"ภาษีมูลค่าเพิ่ม 7%",
-		"70.00",
-		"1,070.00",
 		"หนึ่งพันเจ็ดสิบบาทถ้วน",
 		"จำนวนเงินรวมทั้งสิ้น",
 		"ผู้มีอำนาจลงนาม",
 		"Sarabun",
 	)
+	assertContains(t, element(t, html, `<div class="vat">`, "</div>"), "<dt>ภาษีมูลค่าเพิ่ม 7%</dt><dd>70.00</dd>")
+	assertContains(t, element(t, html, `<div class="grand">`, "</div>"), "<dd>1,070.00</dd>")
+	assertContains(t, element(t, html, "<dt>รวมเป็นเงิน</dt>", "</div>"), "<dd>1,000.00</dd>")
+	assertContains(t, element(t, html, "<h2>ลูกค้า</h2>", "</section>"),
+		"Buyer Ltd.", "9 Buyer Street\nBuyer City 20000", "เลขประจำตัวผู้เสียภาษี 0105500000001", "สาขาที่ 00002")
+	assertContains(t, html,
+		`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src data:">`,
+		`@bottom-left { content: "ใบเสร็จรับเงิน\2fใบกำกับภาษี `+doc.Number+`"`,
+		`@bottom-right { content: counter(page) " / " counter(pages)`,
+		"margin: 15mm 15mm 18mm",
+	)
 	assertOmits(t, html, `class="watermark"`)
+}
+
+func TestAPartyWithoutATaxIDPrintsNoBranch(t *testing.T) {
+	client := tests.New(t)
+	s := newShop(client, false)
+	doc := printable(t, client, s, func(d *models.Document) {
+		d.Seller = party("Seller Co.", "", "00000")
+		d.Buyer = party("Buyer Ltd.", "", "00001")
+	})
+	withTaxID := printable(t, client, s, func(d *models.Document) {
+		d.Seller = party("Seller Co.", "1234567890123", "00000")
+		d.Buyer = party("Buyer Ltd.", "0105500000001", "00001")
+	})
+
+	assertOmits(t, renderHTML(t, client, doc), "สำนักงานใหญ่", "สาขาที่")
+	assertContains(t, renderHTML(t, client, withTaxID), "สำนักงานใหญ่", "สาขาที่ 00001")
+}
+
+func TestEveryItemRowIsPrintedWithItsOwnFigures(t *testing.T) {
+	client := tests.New(t)
+	s := newShop(client, false)
+	doc := withItems(t, client, s, nil,
+		item("Alpha design", "box", "2.50", "1234.50", "3086.25"),
+		item("Beta hosting", "year", "1000", "7.00", "7000.00"),
+	)
+
+	html := renderHTML(t, client, doc)
+
+	assertContains(t, html,
+		`<td class="pos">1</td>`, `<td class="multiline">Alpha design</td>`, `<td class="num">2.5</td>`, "<td>box</td>", `<td class="num">1,234.50</td>`, `<td class="num">3,086.25</td>`,
+		`<td class="pos">2</td>`, `<td class="multiline">Beta hosting</td>`, `<td class="num">1,000</td>`, "<td>year</td>", `<td class="num">7.00</td>`, `<td class="num">7,000.00</td>`,
+	)
+}
+
+func TestThePDFHoldsOnlyTheItemsOfItsOwnDocument(t *testing.T) {
+	client := tests.New(t, chromeEnv(fakeChromeBin))
+	s := newShop(client, false)
+	mine := withItems(t, client, s, nil, item("Mine only item", "pcs", "1", "10.00", "10.00"))
+	withItems(t, client, s, nil, item("Someone elses item", "pcs", "1", "20.00", "20.00"))
+
+	var html []byte
+	chrome := newFakeChrome(client, func(path string) error {
+		var err error
+		html, err = os.ReadFile(filepath.Join(filepath.Dir(path), "document.html"))
+		if err != nil {
+			return err
+		}
+
+		return writePDF(path)
+	}, nil)
+
+	client.ActingAs(&s.user).Get(fmt.Sprintf("/documents/%d/pdf", mine.ID)).AssertOK()
+
+	chrome.AssertRanWhere(func(*process.Command) bool { return true })
+	assertContains(t, string(html), "Mine only item")
+	assertOmits(t, string(html), "Someone elses item")
+}
+
+func TestAGuestIsSentToTheLoginPageInsteadOfAPDF(t *testing.T) {
+	client := tests.New(t, chromeEnv(fakeChromeBin))
+	chrome := newFakeChrome(client, writePDF, nil)
+
+	client.WithoutRedirects().Get("/documents/1/pdf").AssertRedirect("/login")
+
+	chrome.AssertNothingRan()
+}
+
+func TestThePDFRouteIsThrottled(t *testing.T) {
+	client := tests.New(t, chromeEnv(fakeChromeBin))
+	newFakeChrome(client, writePDF, nil)
+	s := newShop(client, false)
+	doc := createDocument(client, s, nil)
+	acting := client.ActingAs(&s.user)
+
+	for range 30 {
+		acting.Get(fmt.Sprintf("/documents/%d/pdf", doc.ID)).AssertOK()
+	}
+
+	acting.Get(fmt.Sprintf("/documents/%d/pdf", doc.ID)).AssertTooManyRequests()
 }
 
 func TestAnEnglishInvoiceIsRenderedInEnglish(t *testing.T) {
@@ -275,6 +415,23 @@ func TestAnEnglishInvoiceIsRenderedInEnglish(t *testing.T) {
 		"Notes", "Pay within 7 days", "Authorized signature", `lang="en"`,
 	)
 	assertOmits(t, html, "ใบแจ้งหนี้", "จำนวนเงินรวมทั้งสิ้น", "VAT")
+}
+
+func TestTheIssueDateIsWrittenInTheLanguageOfTheDocument(t *testing.T) {
+	client := tests.New(t)
+	s := newShop(client, false)
+	issued := date.Of(time.Date(2026, 12, 5, 0, 0, 0, 0, time.UTC))
+	th := printable(t, client, s, func(d *models.Document) {
+		d.Language = "th"
+		d.IssueDate = issued
+	})
+	en := printable(t, client, s, func(d *models.Document) {
+		d.Language = "en"
+		d.IssueDate = issued
+	})
+
+	assertContains(t, renderHTML(t, client, th), "<dt>วันที่</dt><dd>5 ธันวาคม 2569</dd>")
+	assertContains(t, renderHTML(t, client, en), "<dt>Date</dt><dd>5 December 2026</dd>")
 }
 
 func TestANonVatReceiptHasNoVatRow(t *testing.T) {
@@ -346,17 +503,18 @@ func TestThePrintedDocumentComesFromItsOwnSnapshot(t *testing.T) {
 	assertOmits(t, html, "Renamed")
 }
 
-func TestPartyAndItemTextIsEscaped(t *testing.T) {
+func TestPartyItemAndNoteTextIsEscaped(t *testing.T) {
 	client := tests.New(t)
 	s := newShop(client, false)
-	doc := printable(t, client, s, func(d *models.Document) {
+	doc := withItems(t, client, s, func(d *models.Document) {
 		d.Buyer = party("<script>alert(1)</script>", "", "")
-	})
+		d.Notes = new("<b>note</b>")
+	}, item("<img src=x onerror=alert(2)>", "<u>pcs</u>", "1", "10.00", "10.00"))
 
 	html := renderHTML(t, client, doc)
 
-	assertOmits(t, html, "<script>alert(1)</script>")
-	assertContains(t, html, "&lt;script&gt;")
+	assertOmits(t, html, "<script>alert(1)</script>", "<img src=x", "<b>note</b>", "<u>pcs</u>")
+	assertContains(t, html, "&lt;script&gt;", "&lt;img src=x onerror=alert(2)&gt;", "&lt;u&gt;pcs&lt;/u&gt;", "&lt;b&gt;note&lt;/b&gt;")
 }
 
 func TestARealChromePrintsAPDF(t *testing.T) {

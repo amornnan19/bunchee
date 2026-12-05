@@ -83,6 +83,7 @@ export interface Paginated<T> {
 export interface SharedProps {
     name: string;
     status: string | null;
+    error: string | null;
     auth: { user: User | null };
     [key: string]: unknown;
 }

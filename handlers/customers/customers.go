@@ -140,7 +140,7 @@ func Destroy(r *web.Request) *web.Response {
 		return model.Delete(ctx, &customer)
 	})
 	if db.FailureOf(err) == db.ForeignKeyViolation {
-		return web.Back().With("status", "ลบไม่ได้ ลูกค้ารายนี้มีเอกสารแล้ว")
+		return web.Back().With("error", "ลบไม่ได้ ลูกค้ารายนี้มีเอกสารแล้ว")
 	}
 	if err != nil {
 		return web.Fail(err)

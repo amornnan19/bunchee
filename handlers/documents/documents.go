@@ -19,8 +19,8 @@ import (
 )
 
 const (
-	noBusinessStatus  = "กรอกข้อมูลกิจการก่อนสร้างเอกสาร"
-	notEditableStatus = "แก้ไขไม่ได้ เอกสารนี้ปิดหรือยกเลิกแล้ว"
+	noBusinessError  = "กรอกข้อมูลกิจการก่อนสร้างเอกสาร"
+	notEditableError = "แก้ไขไม่ได้ เอกสารนี้ปิดหรือยกเลิกแล้ว"
 )
 
 type Filters struct {
@@ -141,7 +141,7 @@ func Create(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
 	business, err := model.Related[models.Business](user, "business").First(r)
 	if db.IsNotFound(err) {
-		return web.Redirect("/business/edit").With("status", noBusinessStatus)
+		return web.Redirect("/business/edit").With("error", noBusinessError)
 	}
 	if err != nil {
 		return web.Fail(err)
@@ -171,7 +171,7 @@ func Store(r *web.Request) *web.Response {
 
 	doc, err := actions.CreateDocument(r, models.CurrentUser(r), form.input())
 	if errors.Is(err, actions.ErrNoBusiness) {
-		return web.Redirect("/business/edit").With("status", noBusinessStatus)
+		return web.Redirect("/business/edit").With("error", noBusinessError)
 	}
 	if errors.Is(err, actions.ErrAmountTooLarge) {
 		return amountTooLarge()
@@ -200,7 +200,20 @@ func Show(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 		if err == nil {
-			props["source"] = inertia.Props{"id": source.ID, "number": source.Number, "type": source.Type}
+			props["source"] = link(source)
+		}
+	}
+	if doc.Status == models.StatusClosed {
+		issued, err := model.Related[models.Document](models.CurrentUser(r), "documents").
+			WhereEq("source_document_id", doc.ID).
+			Where("status", "<>", string(models.StatusVoid)).
+			OrderBy("id").
+			First(r)
+		if err != nil && !db.IsNotFound(err) {
+			return web.Fail(err)
+		}
+		if err == nil {
+			props["issued"] = link(issued)
 		}
 	}
 
@@ -214,7 +227,7 @@ func Edit(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if !editable(doc) {
-		return web.Redirect(fmt.Sprintf("/documents/%d", doc.ID)).With("status", notEditableStatus)
+		return web.Redirect(fmt.Sprintf("/documents/%d", doc.ID)).With("error", notEditableError)
 	}
 
 	if err := loadItems(r, &doc); err != nil {
@@ -249,7 +262,7 @@ func Update(r *web.Request) *web.Response {
 
 	err = actions.UpdateDocument(r, user, doc.ID, form.input())
 	if errors.Is(err, actions.ErrNotEditable) {
-		return web.Back().With("status", notEditableStatus)
+		return web.Back().With("error", notEditableError)
 	}
 	if errors.Is(err, actions.ErrAmountTooLarge) {
 		return amountTooLarge()
@@ -259,6 +272,11 @@ func Update(r *web.Request) *web.Response {
 	}
 
 	return web.Redirect(fmt.Sprintf("/documents/%d", doc.ID)).With("status", "บันทึกเอกสารแล้ว")
+}
+
+// link is what a page needs to point at another document.
+func link(doc models.Document) inertia.Props {
+	return inertia.Props{"id": doc.ID, "number": doc.Number, "type": doc.Type}
 }
 
 func amountTooLarge() *web.Response {

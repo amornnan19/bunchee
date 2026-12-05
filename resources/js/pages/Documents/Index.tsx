@@ -3,9 +3,10 @@ import { Link } from '@inertiajs/react';
 import { buttonClass } from '../../components/Button';
 import PageHeader from '../../components/PageHeader';
 import Pagination from '../../components/Pagination';
+import StatusPill from '../../components/StatusPill';
 import AppLayout from '../../layouts/AppLayout';
-import { formatDate, formatMoney, statusLabel, typeLabels } from '../../lib/documents';
-import type { DocumentType, Paginated, SalesDocument } from '../../types';
+import { formatDate, formatMoney, statusFilterLabel, typeLabels } from '../../lib/documents';
+import type { DocumentStatus, DocumentType, Paginated, SalesDocument } from '../../types';
 
 interface Props {
     documents: Paginated<SalesDocument>;
@@ -18,6 +19,8 @@ const tabs = [
     { type: 'invoice', label: 'ใบแจ้งหนี้' },
     { type: 'receipt', label: 'ใบเสร็จ' },
 ];
+
+const statusFilters: Record<DocumentStatus, true> = { open: true, closed: true, void: true };
 
 const creatable: DocumentType[] = ['quotation', 'invoice', 'receipt'];
 
@@ -52,6 +55,18 @@ export default function Index({ documents, filters }: Props) {
                     </Link>
                 ))}
             </nav>
+            {filters.status in statusFilters && (
+                <p className="mb-4">
+                    <Link
+                        href={filters.type ? `/documents?type=${filters.type}` : '/documents'}
+                        aria-label="เอาตัวกรองสถานะออก"
+                        className="inline-flex items-center gap-2 rounded-full bg-slate-200 px-3 py-1 text-sm whitespace-nowrap text-slate-800 hover:bg-slate-300"
+                    >
+                        สถานะ: {statusFilterLabel(filters.type, filters.status as DocumentStatus)}
+                        <span aria-hidden="true">×</span>
+                    </Link>
+                </p>
+            )}
             {documents.data.length === 0 ? (
                 <p className="rounded-md border border-slate-200 bg-white px-4 py-8 text-center text-slate-600">
                     ยังไม่มีเอกสาร
@@ -61,32 +76,48 @@ export default function Index({ documents, filters }: Props) {
                     <table className="w-full text-left text-sm">
                         <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
                             <tr>
-                                <th className="px-4 py-2 font-medium">เลขที่</th>
-                                <th className="px-4 py-2 font-medium">วันที่</th>
-                                <th className="px-4 py-2 font-medium">ลูกค้า</th>
-                                <th className="px-4 py-2 text-right font-medium">ยอดรวม</th>
-                                <th className="px-4 py-2 font-medium">สถานะ</th>
+                                <th className="px-3 py-2 font-medium sm:px-4">เลขที่</th>
+                                <th className="hidden px-4 py-2 font-medium sm:table-cell">วันที่</th>
+                                <th className="hidden px-4 py-2 font-medium sm:table-cell">ลูกค้า</th>
+                                <th className="px-3 py-2 text-right font-medium sm:px-4">ยอดรวม</th>
+                                <th className="hidden px-4 py-2 font-medium sm:table-cell">สถานะ</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
-                            {documents.data.map((doc) => (
-                                <tr key={doc.id}>
-                                    <td className="px-4 py-2">
-                                        <Link
-                                            href={`/documents/${doc.id}`}
-                                            className="font-medium text-accent hover:underline"
-                                        >
-                                            {doc.number}
-                                        </Link>
-                                    </td>
-                                    <td className="px-4 py-2 text-slate-600">{formatDate(doc.issue_date)}</td>
-                                    <td className="px-4 py-2 text-slate-900">{doc.buyer.name}</td>
-                                    <td className="px-4 py-2 text-right tabular-nums text-slate-900">
-                                        {formatMoney(doc.total)}
-                                    </td>
-                                    <td className="px-4 py-2 text-slate-600">{statusLabel(doc.type, doc.status)}</td>
-                                </tr>
-                            ))}
+                            {documents.data.map((doc) => {
+                                const voided = doc.status === 'void';
+
+                                return (
+                                    <tr key={doc.id} className={voided ? 'bg-slate-50 text-slate-500' : undefined}>
+                                        <td className="px-3 py-2 sm:px-4">
+                                            <Link
+                                                href={`/documents/${doc.id}`}
+                                                className={`font-medium whitespace-nowrap hover:underline ${voided ? 'text-slate-500 line-through' : 'text-accent'}`}
+                                            >
+                                                {doc.number}
+                                            </Link>
+                                            <span className="block max-w-36 truncate text-xs text-slate-600 sm:hidden">
+                                                {doc.buyer.name}
+                                            </span>
+                                        </td>
+                                        <td className="hidden px-4 py-2 sm:table-cell">{formatDate(doc.issue_date)}</td>
+                                        <td className="hidden px-4 py-2 sm:table-cell">{doc.buyer.name}</td>
+                                        <td className="px-3 py-2 text-right sm:px-4">
+                                            <span
+                                                className={`block whitespace-nowrap tabular-nums ${voided ? '' : 'text-slate-900'}`}
+                                            >
+                                                {formatMoney(doc.total)}
+                                            </span>
+                                            <span className="mt-1 inline-block sm:hidden">
+                                                <StatusPill type={doc.type} status={doc.status} />
+                                            </span>
+                                        </td>
+                                        <td className="hidden px-4 py-2 sm:table-cell">
+                                            <StatusPill type={doc.type} status={doc.status} />
+                                        </td>
+                                    </tr>
+                                );
+                            })}
                         </tbody>
                     </table>
                 </div>

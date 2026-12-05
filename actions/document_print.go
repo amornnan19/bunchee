@@ -252,7 +252,7 @@ func printParty(language string, labels PrintLabels, party models.Party) PrintPa
 	if party.TaxID != "" {
 		result.TaxID = labels.TaxID + " " + party.TaxID
 	}
-	if party.BranchCode != "" {
+	if party.TaxID != "" && party.BranchCode != "" {
 		result.Branch = BranchLabel(language, party.BranchCode)
 	}
 

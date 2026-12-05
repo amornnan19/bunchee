@@ -110,8 +110,8 @@ func LabelsFor(language string) PrintLabels {
 }
 
 var titles = map[string]map[models.DocumentType]string{
-	"th": {models.Quotation: "ใบเสนอราคา", models.Invoice: "ใบแจ้งหนี้", models.Receipt: "ใบเสร็จรับเงิน"},
-	"en": {models.Quotation: "Quotation", models.Invoice: "Invoice", models.Receipt: "Receipt"},
+	"th": {models.Quotation: "ใบเสนอราคา", models.Invoice: "ใบวางบิล/ใบแจ้งหนี้", models.Receipt: "ใบเสร็จรับเงิน"},
+	"en": {models.Quotation: "Quotation", models.Invoice: "Billing Note / Invoice", models.Receipt: "Receipt"},
 }
 
 // DocumentTitle is the heading of a printed document. A receipt of a VAT-registered business is also the tax

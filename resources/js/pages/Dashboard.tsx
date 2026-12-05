@@ -37,9 +37,9 @@ export default function Dashboard({
                     value={String(open_quotations)}
                     href="/documents?type=quotation&status=open"
                 />
-                <Stat label="ใบแจ้งหนี้รอชำระ" value={String(open_invoices)} href="/documents?type=invoice&status=open" />
+                <Stat label="ใบวางบิลรอชำระ" value={String(open_invoices)} href="/documents?type=invoice&status=open" />
                 <Stat
-                    label="ยอดใบแจ้งหนี้รอชำระ"
+                    label="ยอดใบวางบิลรอชำระ"
                     value={formatMoney(open_invoice_total)}
                     href="/documents?type=invoice&status=open"
                 />

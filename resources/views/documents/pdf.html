@@ -15,6 +15,19 @@
             @bottom-right { content: counter(page) " / " counter(pages); font: 8pt Sarabun, sans-serif; color: #555; }
         }
 
+        /* Chrome cannot restart the page counter or total per copy, and a number counting across both copies would
+           mislead, so a receipt's pages carry no number. */
+        {{if .CopyFooter}}
+        @page original {
+            @bottom-left { content: "{{.OriginalFooter}}"; font: 8pt Sarabun, sans-serif; color: #555; }
+            @bottom-right { content: none; }
+        }
+        @page copy {
+            @bottom-left { content: "{{.CopyFooter}}"; font: 8pt Sarabun, sans-serif; color: #555; }
+            @bottom-right { content: none; }
+        }
+        {{end}}
+
         * { box-sizing: border-box; }
 
         body {
@@ -29,6 +42,11 @@
         .multiline { white-space: pre-line; }
         .nowrap { white-space: nowrap; }
         .party, table.items td, .notes, .words { overflow-wrap: anywhere; }
+
+        .copy-original { page: original; }
+        .copy-copy { page: copy; break-before: page; }
+        .heading { display: flex; align-items: center; gap: 5mm; }
+        .copy-label { padding: 0.5mm 3mm; border: 0.3mm solid #111; border-radius: 1.5mm; font-size: 11pt; font-weight: 700; line-height: 1.5; white-space: nowrap; }
 
         header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12mm; }
         /* Stacked Thai tone marks rise above a tight line box and are clipped at the top of the page. */
@@ -82,80 +100,87 @@
 <body>
     {{if .Void}}<div class="watermark">{{.Labels.Void}}</div>{{end}}
 
-    <header>
-        <h1>{{.Title}}</h1>
-        <dl class="meta">
-            <div><dt>{{.Labels.Number}}</dt><dd>{{.Number}}</dd></div>
-            <div><dt>{{.Labels.Date}}</dt><dd>{{.IssueDate}}</dd></div>
-            {{if .DueDate}}<div><dt>{{.DueLabel}}</dt><dd>{{.DueDate}}</dd></div>{{end}}
-        </dl>
-    </header>
-
-    <section class="parties">
-        <div class="party">
-            <h2>{{.Labels.Seller}}</h2>
-            <p class="name">{{.Seller.Name}}</p>
-            {{if .Seller.Address}}<p class="multiline">{{.Seller.Address}}</p>{{end}}
-            {{if or .Seller.TaxID .Seller.Branch}}<p>{{if .Seller.TaxID}}<span class="nowrap">{{.Seller.TaxID}}</span>{{end}} {{if .Seller.Branch}}<span class="nowrap">{{.Seller.Branch}}</span>{{end}}</p>{{end}}
-            {{if .Seller.Phone}}<p>{{.Seller.Phone}}</p>{{end}}
-            {{if .Seller.Email}}<p>{{.Seller.Email}}</p>{{end}}
-        </div>
-        <div class="party">
-            <h2>{{.Labels.Customer}}</h2>
-            <p class="name">{{.Buyer.Name}}</p>
-            {{if .Buyer.Address}}<p class="multiline">{{.Buyer.Address}}</p>{{end}}
-            {{if or .Buyer.TaxID .Buyer.Branch}}<p>{{if .Buyer.TaxID}}<span class="nowrap">{{.Buyer.TaxID}}</span>{{end}} {{if .Buyer.Branch}}<span class="nowrap">{{.Buyer.Branch}}</span>{{end}}</p>{{end}}
-            {{if .Buyer.Phone}}<p>{{.Buyer.Phone}}</p>{{end}}
-            {{if .Buyer.Email}}<p>{{.Buyer.Email}}</p>{{end}}
-        </div>
-    </section>
-
-    <table class="items">
-        <thead>
-            <tr>
-                <th class="pos">{{.Labels.Position}}</th>
-                <th>{{.Labels.Item}}</th>
-                <th class="num">{{.Labels.Quantity}}</th>
-                <th>{{.Labels.Unit}}</th>
-                <th class="num">{{.Labels.UnitPrice}}</th>
-                <th class="num">{{.Labels.Amount}}</th>
-            </tr>
-        </thead>
-        <tbody>
-            {{range .Items}}
-            <tr>
-                <td class="pos">{{.Position}}</td>
-                <td class="multiline">{{.Description}}</td>
-                <td class="num">{{.Quantity}}</td>
-                <td>{{.Unit}}</td>
-                <td class="num">{{.UnitPrice}}</td>
-                <td class="num">{{.Amount}}</td>
-            </tr>
-            {{end}}
-        </tbody>
-    </table>
-
-    <section class="closing">
-        <div class="summary">
-            <p class="words">{{.Words}}</p>
-            <dl class="totals">
-                <div><dt>{{.Labels.Subtotal}}</dt><dd>{{.Subtotal}}</dd></div>
-                {{if .ShowVAT}}<div class="vat"><dt>{{.VATLabel}}</dt><dd>{{.VATAmount}}</dd></div>{{end}}
-                <div class="grand"><dt>{{.Labels.GrandTotal}}</dt><dd>{{.Total}}</dd></div>
+    {{range .Copies}}
+    <div class="copy{{if .Page}} copy-{{.Page}}{{end}}">
+        <header>
+            <div class="heading">
+                <h1>{{$.Title}}</h1>
+                {{if .Label}}<span class="copy-label">{{.Label}}</span>{{end}}
+            </div>
+            <dl class="meta">
+                <div><dt>{{$.Labels.Number}}</dt><dd>{{$.Number}}</dd></div>
+                <div><dt>{{$.Labels.Date}}</dt><dd>{{$.IssueDate}}</dd></div>
+                {{if $.DueDate}}<div><dt>{{$.DueLabel}}</dt><dd>{{$.DueDate}}</dd></div>{{end}}
             </dl>
-        </div>
+        </header>
 
-        {{if .Notes}}
-        <div class="notes">
-            <h2>{{.Labels.Notes}}</h2>
-            <p class="multiline">{{.Notes}}</p>
-        </div>
-        {{end}}
+        <section class="parties">
+            <div class="party">
+                <h2>{{$.Labels.Seller}}</h2>
+                <p class="name">{{$.Seller.Name}}</p>
+                {{if $.Seller.Address}}<p class="multiline">{{$.Seller.Address}}</p>{{end}}
+                {{if or $.Seller.TaxID $.Seller.Branch}}<p>{{if $.Seller.TaxID}}<span class="nowrap">{{$.Seller.TaxID}}</span>{{end}} {{if $.Seller.Branch}}<span class="nowrap">{{$.Seller.Branch}}</span>{{end}}</p>{{end}}
+                {{if $.Seller.Phone}}<p>{{$.Seller.Phone}}</p>{{end}}
+                {{if $.Seller.Email}}<p>{{$.Seller.Email}}</p>{{end}}
+            </div>
+            <div class="party">
+                <h2>{{$.Labels.Customer}}</h2>
+                <p class="name">{{$.Buyer.Name}}</p>
+                {{if $.Buyer.Address}}<p class="multiline">{{$.Buyer.Address}}</p>{{end}}
+                {{if or $.Buyer.TaxID $.Buyer.Branch}}<p>{{if $.Buyer.TaxID}}<span class="nowrap">{{$.Buyer.TaxID}}</span>{{end}} {{if $.Buyer.Branch}}<span class="nowrap">{{$.Buyer.Branch}}</span>{{end}}</p>{{end}}
+                {{if $.Buyer.Phone}}<p>{{$.Buyer.Phone}}</p>{{end}}
+                {{if $.Buyer.Email}}<p>{{$.Buyer.Email}}</p>{{end}}
+            </div>
+        </section>
 
-        <div class="signatures">
-            <div class="signature">{{.Labels.ReceivedBy}}</div>
-            <div class="signature">{{.Labels.Authorized}}</div>
-        </div>
-    </section>
+        <table class="items">
+            <thead>
+                <tr>
+                    <th class="pos">{{$.Labels.Position}}</th>
+                    <th>{{$.Labels.Item}}</th>
+                    <th class="num">{{$.Labels.Quantity}}</th>
+                    <th>{{$.Labels.Unit}}</th>
+                    <th class="num">{{$.Labels.UnitPrice}}</th>
+                    <th class="num">{{$.Labels.Amount}}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{range $.Items}}
+                <tr>
+                    <td class="pos">{{.Position}}</td>
+                    <td class="multiline">{{.Description}}</td>
+                    <td class="num">{{.Quantity}}</td>
+                    <td>{{.Unit}}</td>
+                    <td class="num">{{.UnitPrice}}</td>
+                    <td class="num">{{.Amount}}</td>
+                </tr>
+                {{end}}
+            </tbody>
+        </table>
+
+        <section class="closing">
+            <div class="summary">
+                <p class="words">{{$.Words}}</p>
+                <dl class="totals">
+                    <div><dt>{{$.Labels.Subtotal}}</dt><dd>{{$.Subtotal}}</dd></div>
+                    {{if $.ShowVAT}}<div class="vat"><dt>{{$.VATLabel}}</dt><dd>{{$.VATAmount}}</dd></div>{{end}}
+                    <div class="grand"><dt>{{$.Labels.GrandTotal}}</dt><dd>{{$.Total}}</dd></div>
+                </dl>
+            </div>
+
+            {{if $.Notes}}
+            <div class="notes">
+                <h2>{{$.Labels.Notes}}</h2>
+                <p class="multiline">{{$.Notes}}</p>
+            </div>
+            {{end}}
+
+            <div class="signatures">
+                <div class="signature">{{$.Labels.ReceivedBy}}</div>
+                <div class="signature">{{$.Labels.Authorized}}</div>
+            </div>
+        </section>
+    </div>
+    {{end}}
 </body>
 </html>

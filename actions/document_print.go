@@ -42,6 +42,8 @@ type PrintLabels struct {
 	Void       string
 	HeadOffice string
 	Branch     string
+	Original   string
+	Copy       string
 }
 
 var thaiLabels = PrintLabels{
@@ -67,6 +69,8 @@ var thaiLabels = PrintLabels{
 	Void:       "ยกเลิก",
 	HeadOffice: "สำนักงานใหญ่",
 	Branch:     "สาขาที่",
+	Original:   "ต้นฉบับ",
+	Copy:       "สำเนา",
 }
 
 var englishLabels = PrintLabels{
@@ -92,6 +96,8 @@ var englishLabels = PrintLabels{
 	Void:       "VOID",
 	HeadOffice: "Head Office",
 	Branch:     "Branch",
+	Original:   "Original",
+	Copy:       "Copy",
 }
 
 // LabelsFor returns the labels of a document language; anything but "en" is Thai.
@@ -224,6 +230,14 @@ type PrintItem struct {
 	Amount      string
 }
 
+// PrintCopy is one printing of a document on its own pages. A receipt is printed twice, so its copies are named
+// and labelled; every other document has a single unnamed copy.
+type PrintCopy struct {
+	// Page names the CSS page of the copy, which carries its footer. It is empty for an unlabelled copy.
+	Page  string
+	Label string
+}
+
 // PrintDocument is everything the PDF view reads. It is built from the document's own row and items only.
 type PrintDocument struct {
 	Language  string
@@ -235,16 +249,20 @@ type PrintDocument struct {
 	DueLabel  string
 	DueDate   string
 	Void      bool
-	Seller    PrintParty
-	Buyer     PrintParty
-	Items     []PrintItem
-	Subtotal  string
-	ShowVAT   bool
-	VATLabel  string
-	VATAmount string
-	Total     string
-	Words     string
-	Notes     string
+	Copies    []PrintCopy
+	// OriginalFooter and CopyFooter are the left footers of a receipt's two copies, empty for other documents.
+	OriginalFooter string
+	CopyFooter     string
+	Seller         PrintParty
+	Buyer          PrintParty
+	Items          []PrintItem
+	Subtotal       string
+	ShowVAT        bool
+	VATLabel       string
+	VATAmount      string
+	Total          string
+	Words          string
+	Notes          string
 }
 
 func printParty(language string, labels PrintLabels, party models.Party) PrintParty {
@@ -272,7 +290,7 @@ func NewPrintDocument(doc models.Document) PrintDocument {
 		dueLabel = labels.ValidUntil
 	}
 	var due string
-	if doc.DueDate != nil {
+	if doc.DueDate != nil && doc.Type != models.Receipt {
 		due = PrintDate(language, *doc.DueDate)
 	}
 
@@ -290,25 +308,39 @@ func NewPrintDocument(doc models.Document) PrintDocument {
 		}
 	}
 
+	copies := []PrintCopy{{}}
+	if doc.Type == models.Receipt {
+		copies = []PrintCopy{{Page: "original", Label: labels.Original}, {Page: "copy", Label: labels.Copy}}
+	}
+
+	var originalFooter, copyFooter string
+	if doc.Type == models.Receipt {
+		footer := DocumentTitle(doc) + " " + doc.Number + " · "
+		originalFooter, copyFooter = footer+labels.Original, footer+labels.Copy
+	}
+
 	print := PrintDocument{
-		Language:  language,
-		Title:     DocumentTitle(doc),
-		Labels:    labels,
-		FontCSS:   fontCSS(),
-		Number:    doc.Number,
-		IssueDate: PrintDate(language, doc.IssueDate),
-		DueLabel:  dueLabel,
-		DueDate:   due,
-		Void:      doc.Status == models.StatusVoid,
-		Seller:    printParty(language, labels, doc.Seller.V),
-		Buyer:     printParty(language, labels, doc.Buyer.V),
-		Items:     items,
-		Subtotal:  PrintMoney(doc.Subtotal),
-		ShowVAT:   doc.VATRegistered,
-		VATLabel:  labels.VAT + " " + PrintQuantity(doc.VATRate) + "%",
-		VATAmount: PrintMoney(doc.VATAmount),
-		Total:     PrintMoney(doc.Total),
-		Words:     AmountInWords(language, doc.Total),
+		Language:       language,
+		Title:          DocumentTitle(doc),
+		Labels:         labels,
+		FontCSS:        fontCSS(),
+		Number:         doc.Number,
+		IssueDate:      PrintDate(language, doc.IssueDate),
+		DueLabel:       dueLabel,
+		DueDate:        due,
+		Void:           doc.Status == models.StatusVoid,
+		Copies:         copies,
+		OriginalFooter: originalFooter,
+		CopyFooter:     copyFooter,
+		Seller:         printParty(language, labels, doc.Seller.V),
+		Buyer:          printParty(language, labels, doc.Buyer.V),
+		Items:          items,
+		Subtotal:       PrintMoney(doc.Subtotal),
+		ShowVAT:        doc.VATRegistered,
+		VATLabel:       labels.VAT + " " + PrintQuantity(doc.VATRate) + "%",
+		VATAmount:      PrintMoney(doc.VATAmount),
+		Total:          PrintMoney(doc.Total),
+		Words:          AmountInWords(language, doc.Total),
 	}
 	if doc.Notes != nil {
 		print.Notes = *doc.Notes

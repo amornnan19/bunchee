@@ -96,7 +96,8 @@ func (f *DocumentForm) input() actions.DocumentInput {
 
 // problem returns a validation response for what the form's rules can't see, or nil.
 func (f *DocumentForm) problem() *web.Response {
-	if f.DueDate != nil && f.DueDate.Before(f.IssueDate) {
+	// A receipt has no due date; the action drops whatever was sent.
+	if f.DueDate != nil && f.Type != string(models.Receipt) && f.DueDate.Before(f.IssueDate) {
 		return web.Invalid("due_date", "ครบกำหนดต้องไม่ก่อนวันที่ออกเอกสาร")
 	}
 

@@ -134,14 +134,16 @@ export default function Form({ action, method, type, customers, business, today 
                     required
                     error={errors.issue_date}
                 />
-                <Field
-                    name="due_date"
-                    label={type === 'quotation' ? 'ยืนราคาถึง' : 'ครบกำหนด'}
-                    type="date"
-                    value={data.due_date}
-                    onChange={(event) => setData('due_date', event.target.value)}
-                    error={errors.due_date}
-                />
+                {type !== 'receipt' && (
+                    <Field
+                        name="due_date"
+                        label={type === 'quotation' ? 'ยืนราคาถึง' : 'ครบกำหนด'}
+                        type="date"
+                        value={data.due_date}
+                        onChange={(event) => setData('due_date', event.target.value)}
+                        error={errors.due_date}
+                    />
+                )}
             </div>
 
             <div className="flex flex-col gap-2">

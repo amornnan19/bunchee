@@ -467,6 +467,63 @@ func TestConvertingAQuotationIssuesAnInvoiceAndClosesTheQuotation(t *testing.T) 
 		AssertProp("issued.type", "invoice")
 }
 
+func TestANoteIsCopiedOntoTheInvoiceButNotOntoTheReceipt(t *testing.T) {
+	client := tests.New(t)
+	s := newShop(client, true)
+	acting := client.ActingAs(&s.user).From("/documents")
+	acting.Post("/documents", documentForm(client, s.customer.ID, "quotation", map[string]string{"notes": "ราคานี้ยืนราคา 30 วัน"})).
+		AssertRedirectContains("/documents/")
+	quotation := documentsOf(t, client, s.user)[0]
+
+	acting.Post(fmt.Sprintf("/documents/%d/conversion", quotation.ID), url.Values{}).AssertRedirectContains("/documents/")
+	invoice := documentsOf(t, client, s.user)[1]
+	if invoice.Notes == nil || *invoice.Notes != "ราคานี้ยืนราคา 30 วัน" {
+		t.Fatalf("the invoice notes are %v", invoice.Notes)
+	}
+
+	acting.Post(fmt.Sprintf("/documents/%d/conversion", invoice.ID), url.Values{}).AssertRedirectContains("/documents/")
+	receipt := documentsOf(t, client, s.user)[2]
+	if receipt.Type != models.Receipt || receipt.Notes != nil {
+		t.Errorf("the receipt is %+v", receipt)
+	}
+
+	// A receipt made directly keeps what was typed.
+	acting.Post("/documents", documentForm(client, s.customer.ID, "receipt", map[string]string{"notes": "Paid in cash"})).
+		AssertRedirectContains("/documents/")
+	direct := documentsOf(t, client, s.user)[3]
+	if direct.Notes == nil || *direct.Notes != "Paid in cash" {
+		t.Errorf("the direct receipt notes are %v", direct.Notes)
+	}
+}
+
+func TestAReceiptHasNoDueDate(t *testing.T) {
+	client := tests.New(t)
+	s := newShop(client, false)
+	acting := client.ActingAs(&s.user).From("/documents")
+	due := today(client).AddDays(30).String()
+
+	acting.Post("/documents", documentForm(client, s.customer.ID, "receipt", map[string]string{"due_date": due})).
+		AssertRedirectContains("/documents/")
+	acting.Post("/documents", documentForm(client, s.customer.ID, "invoice", map[string]string{"due_date": due})).
+		AssertRedirectContains("/documents/")
+	// The date is dropped, not validated, so one before the issue date is no error either.
+	acting.Post("/documents", documentForm(client, s.customer.ID, "receipt", map[string]string{"due_date": today(client).AddDays(-1).String()})).
+		AssertRedirectContains("/documents/")
+	docs := documentsOf(t, client, s.user)
+	receipt, invoice := docs[0], docs[1]
+	if receipt.DueDate != nil || docs[2].DueDate != nil {
+		t.Errorf("the receipt due date is %v", receipt.DueDate)
+	}
+	if invoice.DueDate == nil || invoice.DueDate.String() != due {
+		t.Fatalf("the invoice due date is %v", invoice.DueDate)
+	}
+
+	acting.Post(fmt.Sprintf("/documents/%d/conversion", invoice.ID), url.Values{}).AssertRedirectContains("/documents/")
+	if converted := documentsOf(t, client, s.user)[3]; converted.Type != models.Receipt || converted.DueDate != nil {
+		t.Errorf("the converted receipt is %+v", converted)
+	}
+}
+
 func TestAClosedDocumentLinksOnlyToALiveDocumentOfItsOwnerIssuedFromIt(t *testing.T) {
 	client := tests.New(t)
 	s := newShop(client, false)
@@ -598,6 +655,48 @@ func TestVoidingAReceiptReopensItsInvoice(t *testing.T) {
 	// The reopened invoice can be converted again, and gets the next receipt number.
 	acting.Post(fmt.Sprintf("/documents/%d/conversion", invoice.ID), url.Values{}).AssertRedirectContains("/documents/")
 	client.AssertDatabaseHas("documents", db.Values{"user_id": s.user.ID, "number": "RE-" + period(client) + "-0002"})
+}
+
+func TestVoidingAnInvoiceReopensItsQuotation(t *testing.T) {
+	client := tests.New(t)
+	s := newShop(client, false)
+	acting := client.ActingAs(&s.user).From("/documents")
+	acting.Post("/documents", documentForm(client, s.customer.ID, "quotation", nil)).AssertRedirectContains("/documents/")
+	quotation := documentsOf(t, client, s.user)[0]
+	acting.Post(fmt.Sprintf("/documents/%d/conversion", quotation.ID), url.Values{}).AssertRedirectContains("/documents/")
+	invoice := documentsOf(t, client, s.user)[1]
+	if reload(t, client, quotation).Status != models.StatusClosed {
+		t.Fatal("the quotation should be closed after conversion")
+	}
+
+	acting.Post(fmt.Sprintf("/documents/%d/void", invoice.ID), url.Values{}).
+		AssertRedirectBack().
+		AssertSessionHas("status", "ยกเลิกเอกสารแล้ว")
+
+	if reload(t, client, invoice).Status != models.StatusVoid || reload(t, client, quotation).Status != models.StatusOpen {
+		t.Fatalf("invoice %s, quotation %s", reload(t, client, invoice).Status, reload(t, client, quotation).Status)
+	}
+	acting.Get(fmt.Sprintf("/documents/%d", quotation.ID)).AssertInertia("Documents/Show").AssertPropMissing("issued")
+
+	// The reopened quotation can be edited.
+	acting.Put(fmt.Sprintf("/documents/%d", quotation.ID), documentForm(client, s.customer.ID, "quotation", map[string]string{"notes": "Edited"})).
+		AssertRedirectContains("/documents/")
+	if notes := reload(t, client, quotation).Notes; notes == nil || *notes != "Edited" {
+		t.Errorf("notes are %v", notes)
+	}
+
+	// Converting again issues the next invoice number, and the voided number is never reused.
+	acting.Post(fmt.Sprintf("/documents/%d/conversion", quotation.ID), url.Values{}).AssertRedirectContains("/documents/")
+	docs := documentsOf(t, client, s.user)
+	again := docs[2]
+	if again.Number != "INV-"+period(client)+"-0002" || again.SourceDocumentID == nil || *again.SourceDocumentID != quotation.ID {
+		t.Errorf("the second invoice is %+v", again)
+	}
+	voided := reload(t, client, invoice)
+	if voided.Status != models.StatusVoid || voided.Number != "INV-"+period(client)+"-0001" {
+		t.Errorf("the voided invoice is %+v", voided)
+	}
+	acting.Get(fmt.Sprintf("/documents/%d", quotation.ID)).AssertInertia("Documents/Show").AssertProp("issued.number", again.Number)
 }
 
 func TestAnotherUsersDocumentIsNotFoundAndUnchanged(t *testing.T) {

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -483,6 +484,90 @@ func TestAQuotationLabelsItsDateAsValidUntil(t *testing.T) {
 	assertContains(t, renderHTML(t, client, invoice), "ครบกำหนด")
 }
 
+func TestAReceiptHasNoDueDateRow(t *testing.T) {
+	client := tests.New(t)
+	s := newShop(client, false)
+	due := today(client).AddDays(30)
+	for language, label := range map[string]string{"th": "ครบกำหนด", "en": "Due date"} {
+		receipt := printable(t, client, s, func(d *models.Document) {
+			d.Type = models.Receipt
+			d.Language = language
+			d.DueDate = &due
+		})
+
+		assertOmits(t, renderHTML(t, client, receipt), label, actions.PrintDate(language, due))
+	}
+}
+
+// labelOf is how the copy label appears as an element, which the footers' text does not match.
+func labelOf(label string) string {
+	return `<span class="copy-label">` + label + `</span>`
+}
+
+func TestAReceiptPrintsAnOriginalAndACopyFromOneBlock(t *testing.T) {
+	client := tests.New(t)
+	s := newShop(client, true)
+	thai := withItems(t, client, s, func(d *models.Document) {
+		d.Type = models.Receipt
+		d.VATRegistered = true
+	}, item("Row one", "pcs", "1", "10.00", "10.00"), item("Row two", "pcs", "1", "20.00", "20.00"))
+	english := printable(t, client, s, func(d *models.Document) {
+		d.Type = models.Receipt
+		d.Language = "en"
+	})
+
+	html := renderHTML(t, client, thai)
+	for text, want := range map[string]int{
+		labelOf("ต้นฉบับ"): 1, labelOf("สำเนา"): 1, "Row one": 2, "Row two": 2, "ใบเสร็จรับเงิน/ใบกำกับภาษี</h1>": 2,
+	} {
+		if got := strings.Count(html, text); got != want {
+			t.Errorf("%q appears %d times, want %d", text, got, want)
+		}
+	}
+	// Each copy's footer names the copy; the CSS escapes the slash of the title.
+	assertContains(t, html,
+		`content: "ใบเสร็จรับเงิน\2fใบกำกับภาษี `+thai.Number+` · ต้นฉบับ"`,
+		`content: "ใบเสร็จรับเงิน\2fใบกำกับภาษี `+thai.Number+` · สำเนา"`,
+		"@bottom-right { content: none; }")
+
+	html = renderHTML(t, client, english)
+	assertContains(t, html, labelOf("Original"), labelOf("Copy"))
+	assertOmits(t, html, "ต้นฉบับ", "สำเนา")
+}
+
+func TestAQuotationAndAnInvoiceArePrintedOnceWithoutALabel(t *testing.T) {
+	client := tests.New(t)
+	s := newShop(client, false)
+	for _, typ := range []models.DocumentType{models.Quotation, models.Invoice} {
+		for _, language := range []string{"th", "en"} {
+			doc := printable(t, client, s, func(d *models.Document) {
+				d.Type = typ
+				d.Language = language
+			})
+
+			html := renderHTML(t, client, doc)
+
+			assertOmits(t, html, `class="copy-label"`, "ต้นฉบับ", "สำเนา", "Original")
+			if got := strings.Count(html, `class="items"`); got != 1 {
+				t.Errorf("%s %s: the items table appears %d times", typ, language, got)
+			}
+		}
+	}
+}
+
+func TestAVoidReceiptHasOneFixedWatermarkThatRepeatsOnEveryPage(t *testing.T) {
+	client := tests.New(t)
+	s := newShop(client, false)
+	receipt := printable(t, client, s, withStatus(models.Receipt, models.StatusVoid))
+
+	html := renderHTML(t, client, receipt)
+
+	if got := strings.Count(html, `<div class="watermark">ยกเลิก</div>`); got != 1 {
+		t.Errorf("the watermark appears %d times", got)
+	}
+	assertContains(t, html, "position: fixed")
+}
+
 func TestThePrintedDocumentComesFromItsOwnSnapshot(t *testing.T) {
 	client := tests.New(t)
 	s := newShop(client, false)
@@ -540,4 +625,9 @@ func TestARealChromePrintsAPDF(t *testing.T) {
 	if !strings.Contains(res.Body, "Sarabun") {
 		t.Error("the PDF does not embed Sarabun, so Thai text fell back to another font")
 	}
+	if pages := len(pagePattern.FindAllString(res.Body, -1)); pages != 2 {
+		t.Errorf("the receipt PDF has %d pages, want 2 (original and copy)", pages)
+	}
 }
+
+var pagePattern = regexp.MustCompile(`/Type\s*/Page[^s]`)

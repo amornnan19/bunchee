@@ -71,7 +71,7 @@ export default function Show({ document: doc, source, issued }: Props) {
                         <dt className="text-slate-600">วันที่</dt>
                         <dd className="text-slate-900">{formatDate(doc.issue_date)}</dd>
                     </div>
-                    {doc.due_date && (
+                    {doc.due_date && doc.type !== 'receipt' && (
                         <div className="flex gap-2">
                             <dt className="text-slate-600">{doc.type === 'quotation' ? 'ยืนราคาถึง' : 'ครบกำหนด'}</dt>
                             <dd className="text-slate-900">{formatDate(doc.due_date)}</dd>

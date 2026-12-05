@@ -115,6 +115,12 @@ func CreateDocument(ctx context.Context, user *models.User, in DocumentInput) (*
 			return nil, err
 		}
 
+		// A receipt is proof of payment, so it has nothing to be due.
+		dueDate := in.DueDate
+		if in.Type == models.Receipt {
+			dueDate = nil
+		}
+
 		doc := models.Document{
 			UserID:        user.ID,
 			CustomerID:    customer.ID,
@@ -122,7 +128,7 @@ func CreateDocument(ctx context.Context, user *models.User, in DocumentInput) (*
 			Status:        models.StatusOpen,
 			Number:        number,
 			IssueDate:     in.IssueDate,
-			DueDate:       in.DueDate,
+			DueDate:       dueDate,
 			Language:      in.Language,
 			VATRegistered: business.VATRegistered,
 			VATRate:       business.VATRate,
@@ -234,7 +240,10 @@ func ConvertDocument(ctx context.Context, user *models.User, sourceID int64) (*m
 			Total:            source.Total,
 			Seller:           source.Seller,
 			Buyer:            source.Buyer,
-			Notes:            source.Notes,
+		}
+		// A quotation's note (a price validity, say) must not be printed on the tax invoice's receipt.
+		if child != models.Receipt {
+			doc.Notes = source.Notes
 		}
 		if err := model.Create(ctx, &doc); err != nil {
 			return nil, err
@@ -258,7 +267,7 @@ func ConvertDocument(ctx context.Context, user *models.User, sourceID int64) (*m
 	})
 }
 
-// VoidDocument voids an open document. Voiding a receipt reopens the invoice it was issued from.
+// VoidDocument voids an open document. Voiding a document issued from another reopens its source.
 func VoidDocument(ctx context.Context, user *models.User, docID int64) error {
 	// The source id never changes, so reading it before the transaction only decides which rows to lock.
 	peek, err := model.Related[models.Document](user, "documents").WhereEq("id", docID).First(ctx)
@@ -269,7 +278,7 @@ func VoidDocument(ctx context.Context, user *models.User, docID int64) error {
 	return db.Transaction(ctx, func(ctx context.Context) error {
 		// A source always has a lower id than the document issued from it, so this is ascending id order.
 		var source *models.Document
-		if peek.Type == models.Receipt && peek.SourceDocumentID != nil {
+		if peek.SourceDocumentID != nil {
 			locked, err := lockDocument(ctx, user, *peek.SourceDocumentID)
 			if err != nil && !db.IsNotFound(err) {
 				return err
@@ -291,7 +300,7 @@ func VoidDocument(ctx context.Context, user *models.User, docID int64) error {
 			return err
 		}
 
-		if source != nil && source.Type == models.Invoice && source.Status == models.StatusClosed {
+		if source != nil && source.Status == models.StatusClosed {
 			return model.Update(ctx, source, db.Values{"status": models.StatusOpen})
 		}
 

@@ -73,6 +73,8 @@ func TestPrintLabelsInBothLanguages(t *testing.T) {
 		{"ReceivedBy", th.ReceivedBy, en.ReceivedBy, "ผู้รับเอกสาร", "Received by"},
 		{"Authorized", th.Authorized, en.Authorized, "ผู้มีอำนาจลงนาม", "Authorized signature"},
 		{"Void", th.Void, en.Void, "ยกเลิก", "VOID"},
+		{"Original", th.Original, en.Original, "ต้นฉบับ", "Original"},
+		{"Copy", th.Copy, en.Copy, "สำเนา", "Copy"},
 	}
 	for _, p := range pairs {
 		if p.th != p.wantTH || p.en != p.wantEN {

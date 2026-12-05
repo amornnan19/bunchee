@@ -17,6 +17,7 @@ import (
 	"app/handlers/documentpdfs"
 	"app/handlers/documents"
 	"app/handlers/documentvoids"
+	"app/handlers/entries"
 	"app/handlers/registrations"
 	"app/handlers/sessions"
 	"app/handlers/welcome"
@@ -64,6 +65,15 @@ func Web(route *routing.Router, cfg *config.Config) {
 			Store:   categories.Store,
 			Update:  categories.Update,
 			Destroy: categories.Destroy,
+		})
+
+		route.Resource("entries", routing.Resource{
+			Index:   entries.Index,
+			Create:  entries.Create,
+			Store:   entries.Store,
+			Edit:    entries.Edit,
+			Update:  entries.Update,
+			Destroy: entries.Destroy,
 		})
 
 		route.Singleton("business", routing.Singleton{

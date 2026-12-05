@@ -6,6 +6,7 @@ import { buttonClass } from '../components/Button';
 const nav = [
     { href: '/dashboard', label: 'แดชบอร์ด' },
     { href: '/documents', label: 'เอกสารขาย' },
+    { href: '/entries', label: 'รายรับ-รายจ่าย' },
     { href: '/customers', label: 'ลูกค้า' },
     { href: '/business/edit', label: 'ข้อมูลกิจการ' },
 ];

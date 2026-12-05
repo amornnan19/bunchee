@@ -58,7 +58,7 @@ export function branchLabel(code: string) {
 }
 
 /** Reads text with at most two decimals as an integer of hundredths; anything else counts as zero. */
-function hundredths(text: string) {
+export function hundredths(text: string) {
     const match = /^(\d*)(?:\.(\d{0,2}))?$/.exec(text.trim());
     if (!match || (match[1] === '' && !match[2])) {
         return 0n;
@@ -67,7 +67,7 @@ function hundredths(text: string) {
     return BigInt(match[1] || '0') * 100n + BigInt((match[2] ?? '').padEnd(2, '0'));
 }
 
-function satang(value: bigint) {
+export function satang(value: bigint) {
     const text = value.toString().padStart(3, '0');
 
     return `${text.slice(0, -2)}.${text.slice(-2)}`;

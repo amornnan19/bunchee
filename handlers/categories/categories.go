@@ -38,6 +38,7 @@ func (f *RenameCategory) Rules() validation.Rules {
 
 func Index(r *web.Request) *web.Response {
 	categories, err := model.Related[models.Category](models.CurrentUser(r), "categories").
+		WithCount("entries").
 		OrderBy("name").
 		OrderBy("id").
 		Get(r)

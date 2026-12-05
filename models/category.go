@@ -17,5 +17,8 @@ type Category struct {
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 
-	User *User `json:"user,omitzero" model:"belongs_to"`
+	User    *User         `json:"user,omitzero" model:"belongs_to"`
+	Entries []LedgerEntry `json:"-" model:"has_many"`
+
+	EntriesCount *int `json:"entries_count,omitzero" model:"count"`
 }

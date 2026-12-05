@@ -26,7 +26,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	status := "ออกใบแจ้งหนี้แล้ว"
+	status := "ออกใบวางบิลแล้ว"
 	if doc.Type == models.Receipt {
 		status = "ออกใบเสร็จแล้ว"
 	}

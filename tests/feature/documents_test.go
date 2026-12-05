@@ -433,7 +433,7 @@ func TestConvertingAQuotationIssuesAnInvoiceAndClosesTheQuotation(t *testing.T) 
 	quotation := documentsOf(t, client, s.user)[0]
 	path := fmt.Sprintf("/documents/%d/conversion", quotation.ID)
 
-	acting.Post(path, url.Values{}).AssertRedirectContains("/documents/").AssertSessionHas("status", "ออกใบแจ้งหนี้แล้ว")
+	acting.Post(path, url.Values{}).AssertRedirectContains("/documents/").AssertSessionHas("status", "ออกใบวางบิลแล้ว")
 
 	docs := documentsOf(t, client, s.user)
 	if len(docs) != 2 {

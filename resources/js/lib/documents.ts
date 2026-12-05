@@ -2,12 +2,12 @@ import type { DocumentStatus, DocumentType } from '../types';
 
 export const typeLabels: Record<DocumentType, string> = {
     quotation: 'ใบเสนอราคา',
-    invoice: 'ใบแจ้งหนี้',
+    invoice: 'ใบวางบิล/ใบแจ้งหนี้',
     receipt: 'ใบเสร็จ',
 };
 
 const statusLabels: Record<DocumentType, Record<DocumentStatus, string>> = {
-    quotation: { open: 'รออนุมัติ', closed: 'ออกใบแจ้งหนี้แล้ว', void: 'ยกเลิก' },
+    quotation: { open: 'รออนุมัติ', closed: 'ออกใบวางบิลแล้ว', void: 'ยกเลิก' },
     invoice: { open: 'รอชำระ', closed: 'ชำระแล้ว', void: 'ยกเลิก' },
     receipt: { open: 'ออกแล้ว', closed: 'ออกแล้ว', void: 'ยกเลิก' },
 };

@@ -31,14 +31,14 @@ func TestPrintTitlesFollowTheTypeLanguageAndVatFlag(t *testing.T) {
 	}{
 		{models.Quotation, false, "th", "ใบเสนอราคา"},
 		{models.Quotation, false, "en", "Quotation"},
-		{models.Invoice, false, "th", "ใบแจ้งหนี้"},
-		{models.Invoice, false, "en", "Invoice"},
+		{models.Invoice, false, "th", "ใบวางบิล/ใบแจ้งหนี้"},
+		{models.Invoice, false, "en", "Billing Note / Invoice"},
 		{models.Receipt, false, "th", "ใบเสร็จรับเงิน"},
 		{models.Receipt, false, "en", "Receipt"},
 		{models.Receipt, true, "th", "ใบเสร็จรับเงิน/ใบกำกับภาษี"},
 		{models.Receipt, true, "en", "Receipt / Tax Invoice"},
-		{models.Invoice, true, "th", "ใบแจ้งหนี้"},
-		{models.Invoice, true, "en", "Invoice"},
+		{models.Invoice, true, "th", "ใบวางบิล/ใบแจ้งหนี้"},
+		{models.Invoice, true, "en", "Billing Note / Invoice"},
 	}
 
 	for _, tt := range tests {

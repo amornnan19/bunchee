@@ -411,7 +411,7 @@ func TestAnEnglishInvoiceIsRenderedInEnglish(t *testing.T) {
 	html := renderHTML(t, client, doc)
 
 	assertContains(t, html,
-		"Invoice", "Grand total", "Subtotal", "Branch 00001", "Tax ID 1234567890123",
+		"Billing Note / Invoice", "Grand total", "Subtotal", "Branch 00001", "Tax ID 1234567890123",
 		"One Thousand Two Hundred Thirty-Four Baht and Fifty Satang",
 		"Notes", "Pay within 7 days", "Authorized signature", `lang="en"`,
 	)

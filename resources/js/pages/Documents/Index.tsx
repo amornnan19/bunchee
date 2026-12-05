@@ -16,7 +16,7 @@ interface Props {
 const tabs = [
     { type: '', label: 'ทั้งหมด' },
     { type: 'quotation', label: 'ใบเสนอราคา' },
-    { type: 'invoice', label: 'ใบแจ้งหนี้' },
+    { type: 'invoice', label: 'ใบวางบิล' },
     { type: 'receipt', label: 'ใบเสร็จ' },
 ];
 

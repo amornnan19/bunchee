@@ -20,7 +20,7 @@ interface DocumentLink {
 }
 
 const convertLabels: Partial<Record<DocumentType, string>> = {
-    quotation: 'ออกใบแจ้งหนี้',
+    quotation: 'ออกใบวางบิล',
     invoice: 'ออกใบเสร็จ',
 };
 

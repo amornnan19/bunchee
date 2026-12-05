@@ -27,6 +27,9 @@ export default function Show({ document: doc, source }: Props) {
                 <span className="rounded-full border border-slate-300 bg-white px-3 py-1 text-sm text-slate-700">
                     {statusLabel(doc.type, doc.status)}
                 </span>
+                <a href={`/documents/${doc.id}/pdf`} className={buttonClass('secondary')}>
+                    ดาวน์โหลด PDF
+                </a>
                 {editable && (
                     <Link href={`/documents/${doc.id}/edit`} className={buttonClass('secondary')}>
                         แก้ไข

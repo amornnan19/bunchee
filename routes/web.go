@@ -13,6 +13,7 @@ import (
 	"app/handlers/customers"
 	"app/handlers/dashboard"
 	"app/handlers/documentconversions"
+	"app/handlers/documentpdfs"
 	"app/handlers/documents"
 	"app/handlers/documentvoids"
 	"app/handlers/registrations"
@@ -53,6 +54,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 			Edit:   documents.Edit,
 			Update: documents.Update,
 		})
+		route.Get("/documents/{document}/pdf", documentpdfs.Show)
 		route.Post("/documents/{document}/conversion", documentconversions.Store)
 		route.Post("/documents/{document}/void", documentvoids.Store)
 

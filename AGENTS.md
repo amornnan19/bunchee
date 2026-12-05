@@ -44,6 +44,12 @@ This is a full-stack Laravel for Go application with an Inertia + React + TypeSc
 - "Today" for document dates and number periods is `actions.Today(ctx)` (Thailand), not `date.Today`.
 - Foreign keys that must refuse a delete use `NoActionOnDelete()`: PostgreSQL reports `RESTRICT` as SQLSTATE 23001, which `db.FailureOf` does not classify as a foreign key violation.
 
+## Printed Documents and Screens
+
+- In `resources/views/documents/pdf.html`, a Thai heading that can be the first line of a page needs `line-height: 1.6` or more (stacked tone marks are clipped at the page top otherwise), and every element holding user text needs `overflow-wrap: anywhere`. Check a PDF change by rasterising page 1 and reading the title's last syllable.
+- Every screen is checked at 390 px before it is called done: action rows wrap, and no table may cut a money figure at the edge of its scroll container.
+- Every route answers 503 after 30 s; a timeout inside a handler must be shorter than that or it never fires.
+
 ## Skills
 
 Load the relevant skill under `.agents/skills/` when working on these areas:

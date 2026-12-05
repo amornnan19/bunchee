@@ -1,0 +1,186 @@
+{{/* Standalone page for the PDF: no layout and no request helpers, because Chrome reads it from a file. */}}
+<!doctype html>
+<html lang="{{.Language}}">
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src data:">
+    <title>{{.Title}} {{.Number}}</title>
+    <style>
+        {{.FontCSS}}
+
+        @page {
+            size: A4;
+            margin: 15mm 15mm 18mm;
+            @bottom-left { content: "{{.Title}} {{.Number}}"; font: 8pt Sarabun, sans-serif; color: #555; }
+            @bottom-right { content: counter(page) " / " counter(pages); font: 8pt Sarabun, sans-serif; color: #555; }
+        }
+
+        /* Chrome cannot restart the page counter or total per copy, and a number counting across both copies would
+           mislead, so a receipt's pages carry no number. */
+        {{if .CopyFooter}}
+        @page original {
+            @bottom-left { content: "{{.OriginalFooter}}"; font: 8pt Sarabun, sans-serif; color: #555; }
+            @bottom-right { content: none; }
+        }
+        @page copy {
+            @bottom-left { content: "{{.CopyFooter}}"; font: 8pt Sarabun, sans-serif; color: #555; }
+            @bottom-right { content: none; }
+        }
+        {{end}}
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            color: #111;
+            font-family: 'Sarabun', sans-serif;
+            font-size: 10.5pt;
+            line-height: 1.45;
+        }
+
+        p { margin: 0; }
+        .multiline { white-space: pre-line; }
+        .nowrap { white-space: nowrap; }
+        .party, table.items td, .notes, .words { overflow-wrap: anywhere; }
+
+        .copy-original { page: original; }
+        .copy-copy { page: copy; break-before: page; }
+        .heading { display: flex; align-items: center; gap: 5mm; }
+        .copy-label { padding: 0.5mm 3mm; border: 0.3mm solid #111; border-radius: 1.5mm; font-size: 11pt; font-weight: 700; line-height: 1.5; white-space: nowrap; }
+
+        header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12mm; }
+        /* Stacked Thai tone marks rise above a tight line box and are clipped at the top of the page. */
+        h1 { margin: 0; font-size: 20pt; font-weight: 700; line-height: 1.6; }
+        .meta { min-width: 62mm; margin: 0; }
+        .meta div { display: flex; justify-content: space-between; gap: 6mm; }
+        .meta dt { font-weight: 700; }
+        .meta dd { margin: 0; text-align: right; }
+
+        .parties { display: flex; gap: 8mm; margin-top: 8mm; }
+        .party { flex: 1; min-width: 0; padding: 3mm 4mm; border: 0.3mm solid #999; border-radius: 1.5mm; }
+        .party h2 { margin: 0 0 1mm; font-size: 10pt; font-weight: 700; color: #444; }
+        .party .name { font-weight: 700; }
+
+        table.items { width: 100%; margin-top: 8mm; border-collapse: collapse; }
+        table.items thead { display: table-header-group; }
+        table.items th { padding: 2mm 2.5mm; border-top: 0.3mm solid #111; border-bottom: 0.3mm solid #111; background: #eee; font-weight: 700; text-align: left; white-space: nowrap; }
+        table.items td { padding: 2mm 2.5mm; border-bottom: 0.2mm solid #ccc; vertical-align: top; }
+        table.items tr { break-inside: avoid; }
+        .num { text-align: right !important; white-space: nowrap; }
+        .pos { width: 12mm; text-align: center !important; }
+
+        .closing { margin-top: 6mm; break-inside: avoid; }
+        .summary { display: flex; justify-content: space-between; gap: 10mm; align-items: flex-start; }
+        .words { flex: 1; padding: 3mm 4mm; border: 0.3mm solid #999; border-radius: 1.5mm; font-weight: 700; }
+        .totals { width: 70mm; margin: 0; }
+        .totals div { display: flex; justify-content: space-between; gap: 6mm; padding: 1mm 2.5mm; }
+        .totals dd { margin: 0; text-align: right; white-space: nowrap; }
+        .totals .grand { margin-top: 1mm; border-top: 0.3mm solid #111; border-bottom: 0.9mm double #111; font-weight: 700; }
+        .notes { margin-top: 5mm; }
+        .notes h2 { margin: 0; font-size: 10pt; font-weight: 700; color: #444; }
+
+        .signatures { display: flex; justify-content: space-between; gap: 20mm; margin-top: 22mm; }
+        .signature { flex: 1; padding-top: 2mm; border-top: 0.3mm solid #111; text-align: center; }
+
+        .watermark {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            z-index: 10;
+            transform: translate(-50%, -50%) rotate(-35deg);
+            color: rgba(200, 30, 30, 0.18);
+            font-size: 120pt;
+            font-weight: 700;
+            letter-spacing: 4mm;
+            white-space: nowrap;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+    {{if .Void}}<div class="watermark">{{.Labels.Void}}</div>{{end}}
+
+    {{range .Copies}}
+    <div class="copy{{if .Page}} copy-{{.Page}}{{end}}">
+        <header>
+            <div class="heading">
+                <h1>{{$.Title}}</h1>
+                {{if .Label}}<span class="copy-label">{{.Label}}</span>{{end}}
+            </div>
+            <dl class="meta">
+                <div><dt>{{$.Labels.Number}}</dt><dd>{{$.Number}}</dd></div>
+                <div><dt>{{$.Labels.Date}}</dt><dd>{{$.IssueDate}}</dd></div>
+                {{if $.DueDate}}<div><dt>{{$.DueLabel}}</dt><dd>{{$.DueDate}}</dd></div>{{end}}
+            </dl>
+        </header>
+
+        <section class="parties">
+            <div class="party">
+                <h2>{{$.Labels.Seller}}</h2>
+                <p class="name">{{$.Seller.Name}}</p>
+                {{if $.Seller.Address}}<p class="multiline">{{$.Seller.Address}}</p>{{end}}
+                {{if or $.Seller.TaxID $.Seller.Branch}}<p>{{if $.Seller.TaxID}}<span class="nowrap">{{$.Seller.TaxID}}</span>{{end}} {{if $.Seller.Branch}}<span class="nowrap">{{$.Seller.Branch}}</span>{{end}}</p>{{end}}
+                {{if $.Seller.Phone}}<p>{{$.Seller.Phone}}</p>{{end}}
+                {{if $.Seller.Email}}<p>{{$.Seller.Email}}</p>{{end}}
+            </div>
+            <div class="party">
+                <h2>{{$.Labels.Customer}}</h2>
+                <p class="name">{{$.Buyer.Name}}</p>
+                {{if $.Buyer.Address}}<p class="multiline">{{$.Buyer.Address}}</p>{{end}}
+                {{if or $.Buyer.TaxID $.Buyer.Branch}}<p>{{if $.Buyer.TaxID}}<span class="nowrap">{{$.Buyer.TaxID}}</span>{{end}} {{if $.Buyer.Branch}}<span class="nowrap">{{$.Buyer.Branch}}</span>{{end}}</p>{{end}}
+                {{if $.Buyer.Phone}}<p>{{$.Buyer.Phone}}</p>{{end}}
+                {{if $.Buyer.Email}}<p>{{$.Buyer.Email}}</p>{{end}}
+            </div>
+        </section>
+
+        <table class="items">
+            <thead>
+                <tr>
+                    <th class="pos">{{$.Labels.Position}}</th>
+                    <th>{{$.Labels.Item}}</th>
+                    <th class="num">{{$.Labels.Quantity}}</th>
+                    <th>{{$.Labels.Unit}}</th>
+                    <th class="num">{{$.Labels.UnitPrice}}</th>
+                    <th class="num">{{$.Labels.Amount}}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{range $.Items}}
+                <tr>
+                    <td class="pos">{{.Position}}</td>
+                    <td class="multiline">{{.Description}}</td>
+                    <td class="num">{{.Quantity}}</td>
+                    <td>{{.Unit}}</td>
+                    <td class="num">{{.UnitPrice}}</td>
+                    <td class="num">{{.Amount}}</td>
+                </tr>
+                {{end}}
+            </tbody>
+        </table>
+
+        <section class="closing">
+            <div class="summary">
+                <p class="words">{{$.Words}}</p>
+                <dl class="totals">
+                    <div><dt>{{$.Labels.Subtotal}}</dt><dd>{{$.Subtotal}}</dd></div>
+                    {{if $.ShowVAT}}<div class="vat"><dt>{{$.VATLabel}}</dt><dd>{{$.VATAmount}}</dd></div>{{end}}
+                    <div class="grand"><dt>{{$.Labels.GrandTotal}}</dt><dd>{{$.Total}}</dd></div>
+                </dl>
+            </div>
+
+            {{if $.Notes}}
+            <div class="notes">
+                <h2>{{$.Labels.Notes}}</h2>
+                <p class="multiline">{{$.Notes}}</p>
+            </div>
+            {{end}}
+
+            <div class="signatures">
+                <div class="signature">{{$.Labels.ReceivedBy}}</div>
+                <div class="signature">{{$.Labels.Authorized}}</div>
+            </div>
+        </section>
+    </div>
+    {{end}}
+</body>
+</html>

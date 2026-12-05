@@ -9,3 +9,4 @@
 /storage/framework/air-queue
 /storage/app/private
 .claude/plans/
+.claude/agent-memory/

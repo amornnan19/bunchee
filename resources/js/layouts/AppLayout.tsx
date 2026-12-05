@@ -15,41 +15,45 @@ const nav = [
 export default function AppLayout({ children }: { children: ReactNode }) {
     const { name, status, error, auth } = usePage().props;
     const path = usePage().url.split('?')[0];
+    const isCurrent = (href: string) =>
+        path.startsWith(href) || (href === '/entries' && path.startsWith('/categories'));
 
     return (
         <div className="min-h-screen bg-slate-50">
             <header className="border-b border-slate-200 bg-white">
-                <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-3">
-                    <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+                <div className="mx-auto max-w-5xl px-4 py-3">
+                    <div className="flex flex-wrap items-center gap-x-6 gap-y-2 md:flex-nowrap">
                         <Link href="/dashboard" className="text-lg font-bold text-accent">
                             {name}
                         </Link>
-                        <nav className="flex flex-wrap items-center gap-4">
+                        <nav className="order-last flex w-full flex-wrap items-center gap-x-4 gap-y-2 md:order-none md:w-auto">
                             {nav.map((item) => (
                                 <Link
                                     key={item.href}
                                     href={item.href}
-                                    aria-current={path.startsWith(item.href) ? 'page' : undefined}
+                                    aria-current={isCurrent(item.href) ? 'page' : undefined}
                                     className="text-sm text-slate-600 hover:text-slate-900 aria-[current=page]:font-medium aria-[current=page]:text-accent"
                                 >
                                     {item.label}
                                 </Link>
                             ))}
                         </nav>
+                        {auth.user && (
+                            <div className="ml-auto flex items-center gap-3">
+                                <span className="hidden max-w-[16ch] truncate text-sm text-slate-600 sm:inline">
+                                    {auth.user.name}
+                                </span>
+                                <Link
+                                    href="/logout"
+                                    method="post"
+                                    as="button"
+                                    className={buttonClass('secondary', 'min-h-8 px-3 py-1')}
+                                >
+                                    ออกจากระบบ
+                                </Link>
+                            </div>
+                        )}
                     </div>
-                    {auth.user && (
-                        <div className="flex items-center gap-3">
-                            <span className="max-w-[16ch] truncate text-sm text-slate-600">{auth.user.name}</span>
-                            <Link
-                                href="/logout"
-                                method="post"
-                                as="button"
-                                className={buttonClass('secondary', 'min-h-8 px-3 py-1')}
-                            >
-                                ออกจากระบบ
-                            </Link>
-                        </div>
-                    )}
                 </div>
             </header>
             <main className="mx-auto max-w-5xl px-4 py-8">

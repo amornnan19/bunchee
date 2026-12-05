@@ -25,7 +25,7 @@ function zeroAsBlank(amount?: string) {
 }
 
 export default function Form({ action, method, kind, categories, today = '', entry }: Props) {
-    const { data, setData, transform, post, put, processing, progress, errors } = useForm({
+    const { data, setData, transform, post, put, processing, progress, errors, setError, clearErrors } = useForm({
         kind,
         category_id: entry ? String(entry.category_id) : '',
         entry_date: entry?.entry_date ?? today,
@@ -164,7 +164,18 @@ export default function Form({ action, method, kind, categories, today = '', ent
                     name="attachment"
                     type="file"
                     accept="image/jpeg,image/png,image/webp,application/pdf"
-                    onChange={(event) => setData('attachment', event.target.files?.[0] ?? null)}
+                    onChange={(event) => {
+                        const file = event.target.files?.[0] ?? null;
+                        if (file && file.size > 10 * 1024 * 1024) {
+                            event.target.value = '';
+                            setData('attachment', null);
+                            setError('attachment', 'ไฟล์ใหญ่เกิน 10 MB');
+
+                            return;
+                        }
+                        clearErrors('attachment');
+                        setData('attachment', file);
+                    }}
                     aria-invalid={errors.attachment ? true : undefined}
                     aria-describedby={errors.attachment ? 'attachment-error' : undefined}
                     className="w-full text-sm text-slate-700 file:mr-3 file:min-h-10 file:rounded-md file:border file:border-slate-300 file:bg-white file:px-3 file:py-2 file:text-base file:text-slate-900"
@@ -203,7 +214,7 @@ export default function Form({ action, method, kind, categories, today = '', ent
             </div>
             <dl className="flex flex-col gap-1 rounded-md border border-slate-200 bg-white px-4 py-3 text-sm">
                 <div className="flex justify-between gap-4">
-                    <dt className="text-slate-600">ยอดรวม VAT</dt>
+                    <dt className="text-slate-600">ยอดรวม (รวม VAT)</dt>
                     <dd className="whitespace-nowrap tabular-nums text-slate-900">{formatMoney(totals.total)}</dd>
                 </div>
                 <div className="flex justify-between gap-4">

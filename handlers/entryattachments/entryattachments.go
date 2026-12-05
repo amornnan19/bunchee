@@ -20,5 +20,5 @@ func Show(r *web.Request) *web.Response {
 		return web.Abort(http.StatusNotFound)
 	}
 
-	return web.DiskFile(storage.From(r), *entry.AttachmentPath)
+	return web.DiskFile(storage.From(r), *entry.AttachmentPath).WithHeader("Cache-Control", "private, no-store")
 }

@@ -336,3 +336,17 @@ func TestTheCategoryIndexShowsTheEntryCount(t *testing.T) {
 		AssertProp("expense.0.entries_count", 2).
 		AssertProp("expense.1.entries_count", 0)
 }
+
+func TestADateBeforeTheYear2000IsInvalid(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	category := client.Create(factories.Category.For("user", user))
+	acting := client.ActingAs(&user).From("/entries/create")
+
+	acting.Post("/entries", entryForm(category, map[string]string{"entry_date": "1999-12-31"})).
+		AssertRedirectBackWithErrors("entry_date")
+	client.AssertDatabaseEmpty("ledger_entries")
+
+	acting.Post("/entries", entryForm(category, map[string]string{"entry_date": "2000-01-01"})).AssertRedirect("/entries")
+	client.AssertDatabaseCount("ledger_entries", 1)
+}

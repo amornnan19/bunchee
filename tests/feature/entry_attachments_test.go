@@ -5,6 +5,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
@@ -252,6 +253,7 @@ func TestTheOwnerGetsTheFileInlineWithItsType(t *testing.T) {
 
 	res := client.ActingAs(&user).Get(fmt.Sprintf("/entries/%d/attachment", entry.ID)).AssertOK()
 	res.AssertHeader("Content-Type", "application/pdf")
+	res.AssertHeader("Cache-Control", "private, no-store")
 	if got := res.Header.Get("Content-Disposition"); !strings.HasPrefix(got, "inline") {
 		t.Fatalf("Content-Disposition %q, want inline", got)
 	}
@@ -283,5 +285,21 @@ func TestTheAttachmentPathNeverReachesTheClient(t *testing.T) {
 		AssertProp("entry.attachment_name", "bill.pdf")
 	if strings.Contains(res.Body, "hidden.pdf") {
 		t.Fatalf("the stored path is in the page")
+	}
+}
+
+func TestAnInvalidUTF8FileNameIsStoredAsAValidOne(t *testing.T) {
+	client := tests.New(t, laraveltest.FakeDisk())
+	user := client.Create(factories.User)
+	category := client.Create(factories.Category.For("user", user))
+	image := webtest.FakeImage("attachment", "bad\xffname.png", 8, 8)
+
+	client.ActingAs(&user).From("/entries/create").
+		Upload("/entries", entryForm(category, nil), image).
+		AssertRedirect("/entries")
+
+	entry := onlyEntry(t, client)
+	if entry.AttachmentName == nil || !utf8.ValidString(*entry.AttachmentName) || *entry.AttachmentName != "badname.png" {
+		t.Fatalf("attachment_name %v, want the valid name badname.png", entry.AttachmentName)
 	}
 }

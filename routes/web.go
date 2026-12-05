@@ -2,6 +2,7 @@ package routes
 
 import (
 	"net/http"
+	"time"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
@@ -72,11 +73,13 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Resource("entries", routing.Resource{
 			Index:   entries.Index,
 			Create:  entries.Create,
-			Store:   entries.Store,
 			Edit:    entries.Edit,
-			Update:  entries.Update,
 			Destroy: entries.Destroy,
 		})
+		// Receiving an upload counts against the route deadline, so the routes that take a file get longer.
+		route.Post("/entries", entries.Store).Name("entries.store").Timeout(2 * time.Minute)
+		route.Match([]string{http.MethodPut, http.MethodPatch}, "/entries/{entry}", entries.Update).
+			Name("entries.update").Timeout(2 * time.Minute)
 
 		route.Get("/entries/{entry}/attachment", entryattachments.Show)
 

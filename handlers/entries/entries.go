@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"net/url"
 	"strconv"
+	"strings"
+	"time"
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
@@ -19,6 +21,9 @@ import (
 	"app/actions"
 	"app/models"
 )
+
+// earliestEntryDate is 1 January 2000 (Buddhist year 2543).
+var earliestEntryDate = date.Date{Year: 2000, Month: time.January, Day: 1}
 
 type Filters struct {
 	Kind       string `json:"kind"`
@@ -88,7 +93,9 @@ func (f *SaveEntry) storeAttachment(r *web.Request, userID int64) (path, name st
 	return path, truncate(f.Attachment.Name, 255), err
 }
 
+// truncate cuts name to limit characters. Invalid UTF-8 is dropped first: PostgreSQL refuses it in a text column.
 func truncate(name string, limit int) string {
+	name = strings.ToValidUTF8(name, "")
 	if runes := []rune(name); len(runes) > limit {
 		return string(runes[:limit])
 	}
@@ -112,6 +119,9 @@ func (f *SaveEntry) problem(r *web.Request, kind models.EntryKind) (*web.Respons
 	// Not rule.TodayOrBefore, which compares in UTC.
 	if f.EntryDate.After(actions.Today(r)) {
 		return web.Invalid("entry_date", "วันที่ต้องไม่เกินวันนี้"), nil
+	}
+	if f.EntryDate.Before(earliestEntryDate) {
+		return web.Invalid("entry_date", "วันที่ต้องไม่ก่อนปี 2543"), nil
 	}
 	if f.VATAmount.Cmp(f.Amount) > 0 {
 		return web.Invalid("vat_amount", beforeVAT), nil

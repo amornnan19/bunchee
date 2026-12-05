@@ -58,7 +58,7 @@ function Row({ category }: { category: Category }) {
 
     return (
         <li className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
-            <span className="min-w-0 break-words text-slate-900">
+            <span className="min-w-0 wrap-anywhere text-slate-900">
                 {category.name}
                 {!!category.entries_count && (
                     <span className="ml-2 text-sm text-slate-600">{category.entries_count} รายการ</span>

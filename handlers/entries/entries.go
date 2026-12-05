@@ -2,6 +2,7 @@ package entries
 
 import (
 	"context"
+	"fmt"
 	"net/url"
 	"strconv"
 
@@ -10,6 +11,7 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/numeric"
+	"go.laravel.com/storage"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
@@ -29,7 +31,8 @@ type CreateFilters struct {
 }
 
 // SaveEntry is the body of both Store and Update. Only Store reads Kind. Amounts are never sent as totals: the
-// server computes Total from Amount and VATAmount.
+// server computes Total from Amount and VATAmount. An empty file input is "no file", so RemoveAttachment is the only
+// way to drop a stored file without replacing it.
 type SaveEntry struct {
 	Kind              models.EntryKind `json:"kind"`
 	CategoryID        int64            `json:"category_id"`
@@ -40,6 +43,8 @@ type SaveEntry struct {
 	Amount            numeric.Decimal  `json:"amount"`
 	VATAmount         numeric.Decimal  `json:"vat_amount"`
 	WithholdingAmount numeric.Decimal  `json:"withholding_amount"`
+	Attachment        *web.Upload      `json:"attachment"`
+	RemoveAttachment  bool             `json:"remove_attachment"`
 }
 
 func (f *SaveEntry) Rules(r *web.Request) (validation.Rules, error) {
@@ -53,6 +58,7 @@ func (f *SaveEntry) Rules(r *web.Request) (validation.Rules, error) {
 		rule.Field(&f.Amount, rule.Required, rule.DecimalBetween(0, 2), rule.Min(0.01), rule.Max(999999999)),
 		rule.Field(&f.VATAmount, rule.DecimalBetween(0, 2), rule.Min(0), rule.Max(999999999)),
 		rule.Field(&f.WithholdingAmount, rule.DecimalBetween(0, 2), rule.Min(0), rule.Max(999999999)),
+		rule.Field(&f.Attachment, rule.Mimes("jpg", "png", "webp", "pdf"), rule.Max(10240)),
 	), nil
 }
 
@@ -71,6 +77,33 @@ func (f *SaveEntry) values() db.Values {
 		"vat_amount":          f.VATAmount,
 		"withholding_amount":  f.WithholdingAmount,
 		"total":               f.total(),
+	}
+}
+
+// storeAttachment writes the upload under the user's own directory and returns its path and the client's file name.
+// The name is for display only; the stored name is random.
+func (f *SaveEntry) storeAttachment(r *web.Request, userID int64) (path, name string, err error) {
+	path, err = f.Attachment.Store(r, storage.From(r), fmt.Sprintf("entries/%d", userID))
+
+	return path, truncate(f.Attachment.Name, 255), err
+}
+
+func truncate(name string, limit int) string {
+	if runes := []rune(name); len(runes) > limit {
+		return string(runes[:limit])
+	}
+
+	return name
+}
+
+// deleteFile removes a stored file once the row no longer points at it. A failure leaves an orphan, which is
+// reported rather than shown to the user.
+func deleteFile(r *web.Request, path *string) {
+	if path == nil {
+		return
+	}
+	if err := storage.Delete(r, *path); err != nil {
+		r.Report(fmt.Errorf("deleting attachment %q: %w", *path, err))
 	}
 }
 
@@ -187,6 +220,7 @@ func Store(r *web.Request) *web.Response {
 		return problem
 	}
 
+	user := models.CurrentUser(r)
 	entry := models.LedgerEntry{
 		Kind:              form.Kind,
 		CategoryID:        form.CategoryID,
@@ -199,7 +233,16 @@ func Store(r *web.Request) *web.Response {
 		WithholdingAmount: form.WithholdingAmount,
 		Total:             form.total(),
 	}
-	if err := model.CreateRelated(r, models.CurrentUser(r), "ledger_entries", &entry); err != nil {
+	if form.Attachment != nil {
+		path, name, err := form.storeAttachment(r, user.ID)
+		if err != nil {
+			return web.Fail(err)
+		}
+		entry.AttachmentPath, entry.AttachmentName = &path, &name
+	}
+	if err := model.CreateRelated(r, user, "ledger_entries", &entry); err != nil {
+		deleteFile(r, entry.AttachmentPath)
+
 		return web.Fail(err)
 	}
 
@@ -243,8 +286,28 @@ func Update(r *web.Request) *web.Response {
 		return problem
 	}
 
-	if err := model.Update(r, &entry, form.values()); err != nil {
+	values := form.values()
+	oldPath := entry.AttachmentPath
+	var newPath *string
+	switch {
+	case form.Attachment != nil:
+		path, name, err := form.storeAttachment(r, entry.UserID)
+		if err != nil {
+			return web.Fail(err)
+		}
+		values["attachment_path"], values["attachment_name"] = path, name
+		newPath = &path
+	case form.RemoveAttachment:
+		values["attachment_path"], values["attachment_name"] = nil, nil
+	}
+
+	if err := model.Update(r, &entry, values); err != nil {
+		deleteFile(r, newPath)
+
 		return web.Fail(err)
+	}
+	if newPath != nil || form.RemoveAttachment {
+		deleteFile(r, oldPath)
 	}
 
 	return web.Redirect("/entries").With("status", "บันทึกรายการแล้ว")
@@ -262,6 +325,7 @@ func Destroy(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	deleteFile(r, entry.AttachmentPath)
 
 	return web.Redirect("/entries").With("status", "ลบรายการแล้ว")
 }

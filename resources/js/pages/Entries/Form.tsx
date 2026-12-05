@@ -25,7 +25,7 @@ function zeroAsBlank(amount?: string) {
 }
 
 export default function Form({ action, method, kind, categories, today = '', entry }: Props) {
-    const { data, setData, transform, post, put, processing, errors } = useForm({
+    const { data, setData, transform, post, put, processing, progress, errors } = useForm({
         kind,
         category_id: entry ? String(entry.category_id) : '',
         entry_date: entry?.entry_date ?? today,
@@ -35,6 +35,8 @@ export default function Form({ action, method, kind, categories, today = '', ent
         amount: entry?.amount ?? '',
         vat_amount: zeroAsBlank(entry?.vat_amount),
         withholding_amount: zeroAsBlank(entry?.withholding_amount),
+        attachment: null as File | null,
+        remove_attachment: false,
     });
     const totals = entryTotals(data.amount, data.vat_amount, data.withholding_amount);
     const expense = kind === 'expense';
@@ -153,6 +155,52 @@ export default function Form({ action, method, kind, categories, today = '', ent
                 inputMode="decimal"
                 error={errors.withholding_amount}
             />
+            <div className="flex flex-col gap-1">
+                <label htmlFor="attachment" className="text-sm font-medium text-slate-700">
+                    ไฟล์แนบ (รูปหรือ PDF ไม่เกิน 10 MB)
+                </label>
+                <input
+                    id="attachment"
+                    name="attachment"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,application/pdf"
+                    onChange={(event) => setData('attachment', event.target.files?.[0] ?? null)}
+                    aria-invalid={errors.attachment ? true : undefined}
+                    aria-describedby={errors.attachment ? 'attachment-error' : undefined}
+                    className="w-full text-sm text-slate-700 file:mr-3 file:min-h-10 file:rounded-md file:border file:border-slate-300 file:bg-white file:px-3 file:py-2 file:text-base file:text-slate-900"
+                />
+                {errors.attachment && (
+                    <p id="attachment-error" className="text-sm text-danger">
+                        {errors.attachment}
+                    </p>
+                )}
+                {progress && (
+                    <progress value={progress.percentage} max="100" className="w-full">
+                        {progress.percentage}%
+                    </progress>
+                )}
+                {entry?.has_attachment && (
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+                        <a
+                            href={`/entries/${entry.id}/attachment`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="break-all text-accent hover:underline"
+                        >
+                            เปิดไฟล์แนบ
+                        </a>
+                        <span className="break-all text-slate-600">{entry.attachment_name}</span>
+                        <label className="flex items-center gap-2 text-slate-700">
+                            <input
+                                type="checkbox"
+                                checked={data.remove_attachment}
+                                onChange={(event) => setData('remove_attachment', event.target.checked)}
+                            />
+                            ลบไฟล์แนบ
+                        </label>
+                    </div>
+                )}
+            </div>
             <dl className="flex flex-col gap-1 rounded-md border border-slate-200 bg-white px-4 py-3 text-sm">
                 <div className="flex justify-between gap-4">
                     <dt className="text-slate-600">ยอดรวม VAT</dt>

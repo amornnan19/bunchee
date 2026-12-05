@@ -18,6 +18,7 @@ import (
 	"app/handlers/documents"
 	"app/handlers/documentvoids"
 	"app/handlers/entries"
+	"app/handlers/entryattachments"
 	"app/handlers/registrations"
 	"app/handlers/sessions"
 	"app/handlers/welcome"
@@ -75,6 +76,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 			Update:  entries.Update,
 			Destroy: entries.Destroy,
 		})
+
+		route.Get("/entries/{entry}/attachment", entryattachments.Show)
 
 		route.Singleton("business", routing.Singleton{
 			Edit:   business.Edit,

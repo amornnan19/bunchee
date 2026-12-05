@@ -123,6 +123,19 @@ export default function Index({ entries, filters, categories }: Props) {
                                             </span>
                                             <span className="block text-xs break-words text-slate-600">
                                                 {entry.category?.name}
+                                                {entry.has_attachment && (
+                                                    <>
+                                                        {' · '}
+                                                        <a
+                                                            href={`/entries/${entry.id}/attachment`}
+                                                            target="_blank"
+                                                            rel="noreferrer"
+                                                            className="text-accent hover:underline"
+                                                        >
+                                                            แนบ
+                                                        </a>
+                                                    </>
+                                                )}
                                             </span>
                                             <span className="block text-xs text-slate-600 sm:hidden">
                                                 {formatDate(entry.entry_date)}
